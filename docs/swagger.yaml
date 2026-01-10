@@ -1,0 +1,200 @@
+basePath: /api/v1
+definitions:
+  internal_transport_http_handler.CreateEventRequest:
+    properties:
+      date_post:
+        example: "2026-09-01T10:00:00Z"
+        format: date-time
+        type: string
+      date_sale_start:
+        example: "2026-09-05T09:00:00Z"
+        format: date-time
+        type: string
+      date_start:
+        example: "2026-10-05T19:30:00Z"
+        format: date-time
+        type: string
+      info_body:
+        example: Doors open at 18:00.
+        type: string
+      info_header:
+        example: Important Info
+        type: string
+      max_price_cof:
+        example: 2.5
+        type: number
+      min_price_cof:
+        example: 1
+        type: number
+      name:
+        example: Grand Rock Concert
+        type: string
+      performer_id:
+        example: 105
+        type: integer
+      venue_id:
+        example: 33
+        type: integer
+    type: object
+  internal_transport_http_handler.CreateEventResponse:
+    properties:
+      event_id:
+        example: 5501
+        type: integer
+    type: object
+  internal_transport_http_handler.CreateTicketConfigsRequest:
+    properties:
+      configs:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.TicketConfig'
+        type: array
+      event_id:
+        type: integer
+    type: object
+  internal_transport_http_handler.TicketConfig:
+    properties:
+      name:
+        type: string
+      price:
+        type: integer
+      rows_count:
+        type: integer
+      seats_per_row:
+        type: integer
+      type:
+        type: string
+    type: object
+  internal_transport_http_handler.UpdateEventRequest:
+    properties:
+      date_start:
+        example: "2026-10-06T19:30:00Z"
+        format: date-time
+        type: string
+      event_id:
+        example: 5501
+        type: integer
+      info_body:
+        example: New start time.
+        type: string
+      info_header:
+        example: Updated Info
+        type: string
+      max_price_cof:
+        example: 3
+        type: number
+      min_price_cof:
+        example: 1.2
+        type: number
+      name:
+        example: Grand Rock Concert - Rescheduled
+        type: string
+    type: object
+host: localhost:6660
+info:
+  contact: {}
+  description: API for managing events, sectors, and ticket configurations.
+  title: Event Service API
+  version: "1.0"
+paths:
+  /events:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new event record and initiates CDC via Postgres for downstream
+        processing.
+      parameters:
+      - description: Event creation data
+        in: body
+        name: event
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.CreateEventRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_transport_http_handler.CreateEventResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Create a new event
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: Updates an existing event. Restricted to users with the 'admin'
+        role.
+      parameters:
+      - description: Event update data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.UpdateEventRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+      security:
+      - ApiKeyAuth: []
+      summary: Update event details
+      tags:
+      - events
+  /events/tickets:
+    post:
+      consumes:
+      - application/json
+      description: Creates sectors for an event. After creation, Debezium streams
+        an event to Kafka for automatic ticket generation.
+      parameters:
+      - description: Sectors configuration data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.CreateTicketConfigsRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
+      security:
+      - ApiKeyAuth: []
+      summary: Add ticket configurations (sectors)
+      tags:
+      - tickets
+securityDefinitions:
+  ApiKeyAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
