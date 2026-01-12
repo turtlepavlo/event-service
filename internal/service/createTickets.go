@@ -54,9 +54,7 @@ func (srv *EventService) AddTicketConfig(ctx context.Context, actor domain.Perfo
 	if err := srv.repo.CreateTickets(ctx, repoTickets); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to generate tickets")
-		srv.log.Error("failed to generate tickets in database",
-			append([]zap.Field{zap.Error(err)}, telemetry.TraceFields(ctx)...)...,
-		)
+		telemetry.WithTrace(ctx, srv.log).Error("failed to generate tickets in database", zap.Error(err))
 		return err
 	}
 

@@ -33,8 +33,8 @@ func Auth(validator TokenValidator, zapLog *zap.Logger) func(http.Handler) http.
 
 			authHeader := r.Header.Get(authorization)
 			if authHeader == "" {
-				zapLog.Warn("auth header missing",
-					append([]zap.Field{zap.String("path", r.URL.Path)}, telemetry.TraceFields(ctx)...)...,
+				telemetry.WithTrace(ctx, zapLog).Warn("auth header missing",
+					zap.String("path", r.URL.Path),
 				)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
@@ -42,8 +42,8 @@ func Auth(validator TokenValidator, zapLog *zap.Logger) func(http.Handler) http.
 
 			parts := strings.Split(authHeader, " ")
 			if len(parts) != 2 || parts[0] != bearer {
-				zapLog.Warn("invalid auth header format",
-					append([]zap.Field{zap.String("path", r.URL.Path)}, telemetry.TraceFields(ctx)...)...,
+				telemetry.WithTrace(ctx, zapLog).Warn("invalid auth header format",
+					zap.String("path", r.URL.Path),
 				)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return

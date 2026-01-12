@@ -24,7 +24,7 @@ func (c converte) toRepoEventModel(event *domain.Event) storage.Events {
 	}
 }
 
-func (c converte) toRepoTickets(eventID int64, venueID int64, sectors []domain.TicketSector) []storage.Tickets {
+func (c converte) toRepoTickets(eventID, venueID int64, sectors []domain.TicketSector) []storage.Tickets {
 	var tickets []storage.Tickets
 	for _, s := range sectors {
 		for row := int64(1); row <= s.RowsCount; row++ {

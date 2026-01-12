@@ -22,9 +22,7 @@ func (srv *EventService) UpdateEvent(ctx context.Context, actor domain.Performer
 	ownerID, err := srv.repo.GetEventPerformerID(ctx, event.ID)
 	if err != nil {
 		span.RecordError(err)
-		srv.log.Error("failed to get event owner",
-			append([]zap.Field{zap.Error(err)}, telemetry.TraceFields(ctx)...)...,
-		)
+		telemetry.WithTrace(ctx, srv.log).Error("failed to get event owner", zap.Error(err))
 		return err
 	}
 
@@ -45,15 +43,11 @@ func (srv *EventService) UpdateEvent(ctx context.Context, actor domain.Performer
 	if err := srv.repo.UpdateEvent(ctx, repoEvent); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update event")
-		srv.log.Error("failed to update event",
-			append([]zap.Field{zap.Error(err)}, telemetry.TraceFields(ctx)...)...,
-		)
+		telemetry.WithTrace(ctx, srv.log).Error("failed to update event", zap.Error(err))
 		return err
 	}
 
-	srv.log.Info("event updated successfully",
-		append([]zap.Field{zap.Int64("event_id", event.ID)}, telemetry.TraceFields(ctx)...)...,
-	)
+	telemetry.WithTrace(ctx, srv.log).Info("event updated successfully", zap.Int64("event_id", event.ID))
 
 	return nil
 }

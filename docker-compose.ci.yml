@@ -1,0 +1,200 @@
+name: event-service-ci
+
+x-go-env: &go_env
+  CGO_ENABLED: "0"
+  GIT_TERMINAL_PROMPT: "0"
+  GOPRIVATE: "github.com/turtlepavlo/*"
+  GONOSUMDB: "github.com/turtlepavlo/*"
+  GOBIN: /go/bin
+  GH_PAT: ${GH_PAT:-}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+  PATH: "/usr/local/go/bin:/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  GOMAXPROCS: "2"
+  GOMEMLIMIT: "2GiB"
+
+x-go-volumes: &go_volumes
+  - .:/app
+  - go_mod_cache:/go/pkg/mod
+  - go_build_cache:/root/.cache/go-build
+  - go_bin_cache:/go/bin
+
+x-go-auth-cmd: &go_auth_cmd |
+  set -euo pipefail
+
+  echo "PATH=$PATH"
+  echo "go: $(which go)"
+  go version
+
+  # git може бути потрібен для private modules
+  if ! command -v git >/dev/null 2>&1; then
+    apt-get update -y
+    apt-get install -y --no-install-recommends git ca-certificates
+    rm -rf /var/lib/apt/lists/*
+  fi
+
+  TOKEN=""
+  if [ -n "${GH_PAT:-}" ]; then TOKEN="${GH_PAT}"; fi
+  if [ -z "${TOKEN}" ] && [ -n "${GITHUB_TOKEN:-}" ]; then TOKEN="${GITHUB_TOKEN}"; fi
+
+  if [ -n "${TOKEN}" ]; then
+    printf "machine github.com\nlogin x-access-token\npassword %s\n" "${TOKEN}" > "${HOME}/.netrc"
+    chmod 600 "${HOME}/.netrc"
+    git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
+  else
+    echo "WARN: GH_PAT/GITHUB_TOKEN is empty. Private modules may fail." >&2
+  fi
+
+  go env -w GOPRIVATE="${GOPRIVATE}"
+  go env -w GONOSUMDB="${GONOSUMDB}"
+
+services:
+  event-postgres:
+    image: postgres:15-alpine
+    container_name: event-service-ci-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-event_service}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-event_pass_secure}
+      POSTGRES_DB: ${DB_NAME:-event_db}
+    volumes:
+      - ./db/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - event_postgres_ci_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -h 127.0.0.1 -p 5432"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - event_ci_net
+
+  ci:
+    image: golang:1.24.11-bookworm
+    working_dir: /app
+    volumes: *go_volumes
+    environment:
+      <<: *go_env
+      DB_HOST: ${DB_HOST:-event-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-event_service}
+      DB_PASSWORD: ${DB_PASSWORD:-event_pass_secure}
+      DB_NAME: ${DB_NAME:-event_db}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      INTEGRATION_TESTS: ${INTEGRATION_TESTS:-1}
+    depends_on:
+      event-postgres:
+        condition: service_healthy
+    command:
+      - bash
+      - -c
+      - |
+        <<: *go_auth_cmd
+
+        echo "=== go mod download ==="
+        go mod download
+
+        echo "=== golangci-lint ==="
+        if [ ! -x /go/bin/golangci-lint ]; then
+          go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.5
+        fi
+        /go/bin/golangci-lint run --timeout=5m --max-issues-per-linter=0 --max-same-issues=0 ./...
+
+        echo "=== govulncheck ==="
+        if [ ! -x /go/bin/govulncheck ]; then
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+        fi
+        # source-режим зазвичай стабільніший по RAM
+        /go/bin/govulncheck -mode=source ./...
+
+        echo "=== build ==="
+        go build -mod=readonly ./...
+
+        echo "=== tests ==="
+        go test ./... -v -count=1 -mod=readonly
+    networks:
+      - event_ci_net
+
+  lint:
+    image: golang:1.24.11-bookworm
+    working_dir: /app
+    volumes: *go_volumes
+    environment: *go_env
+    command:
+      - bash
+      - -c
+      - |
+        <<: *go_auth_cmd
+        go mod download
+        if [ ! -x /go/bin/golangci-lint ]; then
+          go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.5
+        fi
+        /go/bin/golangci-lint run --timeout=5m --max-issues-per-linter=0 --max-same-issues=0 ./...
+    networks:
+      - event_ci_net
+
+  govulncheck:
+    image: golang:1.24.11-bookworm
+    working_dir: /app
+    volumes: *go_volumes
+    environment: *go_env
+    command:
+      - bash
+      - -c
+      - |
+        <<: *go_auth_cmd
+        go mod download
+        if [ ! -x /go/bin/govulncheck ]; then
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+        fi
+        /go/bin/govulncheck -mode=source ./...
+    networks:
+      - event_ci_net
+
+  build:
+    image: golang:1.24.11-bookworm
+    working_dir: /app
+    volumes: *go_volumes
+    environment: *go_env
+    command:
+      - bash
+      - -c
+      - |
+        <<: *go_auth_cmd
+        go mod download
+        go build -mod=readonly ./...
+    networks:
+      - event_ci_net
+
+  tests:
+    image: golang:1.24.11-bookworm
+    working_dir: /app
+    volumes: *go_volumes
+    environment:
+      <<: *go_env
+      DB_HOST: ${DB_HOST:-event-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-event_service}
+      DB_PASSWORD: ${DB_PASSWORD:-event_pass_secure}
+      DB_NAME: ${DB_NAME:-event_db}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      INTEGRATION_TESTS: ${INTEGRATION_TESTS:-1}
+    depends_on:
+      event-postgres:
+        condition: service_healthy
+    command:
+      - bash
+      - -c
+      - |
+        <<: *go_auth_cmd
+        go mod download
+        go test ./... -v -count=1 -mod=readonly
+    networks:
+      - event_ci_net
+
+volumes:
+  event_postgres_ci_data:
+  go_mod_cache:
+  go_build_cache:
+  go_bin_cache:
+
+networks:
+  event_ci_net:
+    driver: bridge

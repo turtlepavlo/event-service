@@ -22,34 +22,39 @@ import (
 // @Failure      401 {object} map[string]string "Unauthorized"
 // @Router       /events [post]
 // @Security     ApiKeyAuth
-func (hand *Handler) CreateEvent(write http.ResponseWriter, req *http.Request) {
+func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	var tracer = otel.Tracer("github.com/turtlepavlo/event-service/internal/transport/http/handler")
-	ctx, span := tracer.Start(req.Context(), "Handler.Create")
+	ctx, span := tracer.Start(r.Context(), "Handler.Create")
 	defer span.End()
 
 	actor, ok := ctx.Value(middleware.PerformerContextKey{}).(domain.Performer)
 	if !ok {
-		hand.log.Error("performer context missing", telemetry.TraceFields(ctx)...)
-		write.WriteHeader(http.StatusUnauthorized)
+		telemetry.WithTrace(ctx, h.log).Error("performer context missing")
+		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 
 	var request CreateEventRequest
-	if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
-		hand.log.Warn("decode failed", append([]zap.Field{zap.Error(err)}, telemetry.TraceFields(ctx)...)...)
-		write.WriteHeader(http.StatusBadRequest)
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		telemetry.WithTrace(ctx, h.log).Warn("decode failed", zap.Error(err))
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	event := hand.conv.ToDomainCreateEvent(request)
+	event := h.conv.ToDomainCreateEvent(request)
 
-	id, err := hand.srv.CreateEvent(ctx, actor, event)
+	id, err := h.srv.CreateEvent(ctx, actor, event)
 	if err != nil {
-		write.WriteHeader(http.StatusInternalServerError)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	write.Header().Set("Content-Type", "application/json")
-	write.WriteHeader(http.StatusCreated)
-	json.NewEncoder(write).Encode(CreateEventResponse{EventID: id})
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	if err := json.NewEncoder(w).Encode(CreateEventResponse{EventID: id}); err != nil {
+		h.log.Error("encode create event response failed", zap.Error(err))
+		http.Error(w, "failed to encode response", http.StatusInternalServerError)
+		return
+	}
+
 }

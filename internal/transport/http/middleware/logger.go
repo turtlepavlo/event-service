@@ -38,14 +38,12 @@ func AccessLog(cfg transport.Config, zapLog *zap.Logger) func(http.Handler) http
 			startTime := time.Now()
 			next.ServeHTTP(responseWriter, request)
 
-			zapLog.Named("http").Info("request processed",
-				append([]zap.Field{
-					zap.String("method", request.Method),
-					zap.String("path", request.URL.Path),
-					zap.String("query", request.URL.RawQuery),
-					zap.Duration("duration", time.Since(startTime)),
-					zap.String("user_agent", request.UserAgent()),
-				}, telemetry.TraceFields(ctx)...)...,
+			telemetry.WithTrace(ctx, zapLog.Named("http")).Info("request processed",
+				zap.String("method", request.Method),
+				zap.String("path", request.URL.Path),
+				zap.String("query", request.URL.RawQuery),
+				zap.Duration("duration", time.Since(startTime)),
+				zap.String("user_agent", request.UserAgent()),
 			)
 		})
 	}

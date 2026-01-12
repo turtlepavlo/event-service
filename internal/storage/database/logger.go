@@ -27,21 +27,21 @@ func (log *ZapGormLogger) Info(ctx context.Context, msg string, data ...interfac
 	if log.LogLevel < logger.Info {
 		return
 	}
-	log.ZapLogger.Info(fmt.Sprintf(msg, data...), telemetry.TraceFields(ctx)...)
+	telemetry.WithTrace(ctx, log.ZapLogger).Info(fmt.Sprintf(msg, data...))
 }
 
 func (log *ZapGormLogger) Warn(ctx context.Context, msg string, data ...interface{}) {
 	if log.LogLevel < logger.Warn {
 		return
 	}
-	log.ZapLogger.Warn(fmt.Sprintf(msg, data...), telemetry.TraceFields(ctx)...)
+	telemetry.WithTrace(ctx, log.ZapLogger).Warn(fmt.Sprintf(msg, data...))
 }
 
 func (log *ZapGormLogger) Error(ctx context.Context, msg string, data ...interface{}) {
 	if log.LogLevel < logger.Error {
 		return
 	}
-	log.ZapLogger.Error(fmt.Sprintf(msg, data...), telemetry.TraceFields(ctx)...)
+	telemetry.WithTrace(ctx, log.ZapLogger).Error(fmt.Sprintf(msg, data...))
 }
 
 func (log *ZapGormLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
@@ -60,15 +60,11 @@ func (log *ZapGormLogger) Trace(ctx context.Context, begin time.Time, fc func() 
 	elapsed := time.Since(begin)
 	sqlQuery, rows := fc()
 
-	fields := []zap.Field{
+	telemetry.WithTrace(ctx, log.ZapLogger).Error("db query failed",
 		zap.String("db.system", "postgresql"),
 		zap.Duration("duration", elapsed),
 		zap.Int64("rows", rows),
 		zap.Error(err),
 		zap.String("sql", sqlQuery),
-	}
-
-	fields = append(fields, telemetry.TraceFields(ctx)...)
-
-	log.ZapLogger.Error("db query failed", fields...)
+	)
 }

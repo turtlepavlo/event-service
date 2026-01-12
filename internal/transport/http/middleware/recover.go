@@ -40,17 +40,13 @@ func Recover(cfg transport.Config, zapLog *zap.Logger) func(http.Handler) http.H
 					)
 
 					if includeStack {
-						logger.Error("panic in handler",
-							append([]zap.Field{
-								zap.Any("panic", recoveredValue),
-								zap.ByteString("stack", debug.Stack()),
-							}, telemetry.TraceFields(ctx)...)...,
+						telemetry.WithTrace(ctx, logger).Error("panic in handler",
+							zap.Any("panic", recoveredValue),
+							zap.ByteString("stack", debug.Stack()),
 						)
 					} else {
-						logger.Error("panic in handler",
-							append([]zap.Field{
-								zap.Any("panic", recoveredValue),
-							}, telemetry.TraceFields(ctx)...)...,
+						telemetry.WithTrace(ctx, logger).Error("panic in handler",
+							zap.Any("panic", recoveredValue),
 						)
 					}
 
@@ -59,7 +55,7 @@ func Recover(cfg transport.Config, zapLog *zap.Logger) func(http.Handler) http.H
 
 					errorBody := `{"error":"` + errorMessage + `"}`
 					if _, err := responseWriter.Write([]byte(errorBody)); err != nil {
-						logger.Warn("failed to write error body", zap.Error(err))
+						telemetry.WithTrace(ctx, logger).Warn("failed to write error body", zap.Error(err))
 					}
 				}
 			}()

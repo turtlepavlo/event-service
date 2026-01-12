@@ -40,18 +40,16 @@ func (repo *Repository) CreateEvent(ctx context.Context, event Events) (int64, e
 	if err := repo.db.WithContext(ctx).Create(&event).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "insert failed")
-		repo.log.Error("failed to create event",
-			append([]zap.Field{
-				zap.String("event_name", event.Name),
-				zap.Error(err),
-			}, telemetry.TraceFields(ctx)...)...,
+		telemetry.WithTrace(ctx, repo.log).Error("failed to create event",
+			zap.String("event_name", event.Name),
+			zap.Error(err),
 		)
 		return 0, err
 	}
 
 	span.SetAttributes(attribute.Int64("event_id", event.ID))
-	repo.log.Debug("event created successfully",
-		append([]zap.Field{zap.Int64("event_id", event.ID)}, telemetry.TraceFields(ctx)...)...,
+	telemetry.WithTrace(ctx, repo.log).Debug("event created successfully",
+		zap.Int64("event_id", event.ID),
 	)
 
 	return event.ID, nil
@@ -73,16 +71,14 @@ func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	if err := repo.db.WithContext(ctx).Model(&Events{ID: event.ID}).Updates(&event).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update failed")
-		repo.log.Error("failed to update event",
-			append([]zap.Field{
-				zap.Int64("event_id", event.ID),
-				zap.Error(err),
-			}, telemetry.TraceFields(ctx)...)...,
+		telemetry.WithTrace(ctx, repo.log).Error("failed to update event",
+			zap.Int64("event_id", event.ID),
+			zap.Error(err),
 		)
 		return err
 	}
 
-	repo.log.Debug("event updated successfully", telemetry.TraceFields(ctx)...)
+	telemetry.WithTrace(ctx, repo.log).Debug("event updated successfully")
 	return nil
 }
 
@@ -106,20 +102,16 @@ func (repo *Repository) CreateTickets(ctx context.Context, tickets []Tickets) er
 	if err := repo.db.WithContext(ctx).CreateInBatches(&tickets, 1000).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "bulk insert failed")
-		repo.log.Error("failed to bulk insert tickets",
-			append([]zap.Field{
-				zap.Int("count", len(tickets)),
-				zap.Error(err),
-			}, telemetry.TraceFields(ctx)...)...,
+		telemetry.WithTrace(ctx, repo.log).Error("failed to bulk insert tickets",
+			zap.Int("count", len(tickets)),
+			zap.Error(err),
 		)
 		return err
 	}
 
-	repo.log.Info("tickets inserted successfully",
-		append([]zap.Field{
-			zap.Int64("event_id", tickets[0].EventID),
-			zap.Int("count", len(tickets)),
-		}, telemetry.TraceFields(ctx)...)...,
+	telemetry.WithTrace(ctx, repo.log).Info("tickets inserted successfully",
+		zap.Int64("event_id", tickets[0].EventID),
+		zap.Int("count", len(tickets)),
 	)
 
 	return nil
@@ -147,11 +139,9 @@ func (repo *Repository) GetEventPerformerID(ctx context.Context, eventID int64) 
 
 	if err != nil {
 		span.RecordError(err)
-		repo.log.Error("failed to get event performer_id",
-			append([]zap.Field{
-				zap.Int64("event_id", eventID),
-				zap.Error(err),
-			}, telemetry.TraceFields(ctx)...)...,
+		telemetry.WithTrace(ctx, repo.log).Error("failed to get event performer_id",
+			zap.Int64("event_id", eventID),
+			zap.Error(err),
 		)
 		return 0, err
 	}

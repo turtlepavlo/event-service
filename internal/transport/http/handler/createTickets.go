@@ -26,25 +26,23 @@ import (
 // @Failure      500 {string} string "Internal Server Error"
 // @Security     ApiKeyAuth
 // @Router       /events/tickets [post]
-func (hand *Handler) AddTickets(write http.ResponseWriter, req *http.Request) {
+func (h *Handler) AddTickets(w http.ResponseWriter, r *http.Request) {
 	var tracer = otel.Tracer("github.com/turtlepavlo/event-service/internal/transport/http/handler")
-	ctx, span := tracer.Start(req.Context(), "Handler.AddTickets")
+	ctx, span := tracer.Start(r.Context(), "Handler.AddTickets")
 	defer span.End()
 
 	actor, ok := ctx.Value(middleware.PerformerContextKey{}).(domain.Performer)
 	if !ok {
-		hand.log.Error("performer context missing", telemetry.TraceFields(ctx)...)
-		write.WriteHeader(http.StatusUnauthorized)
+		telemetry.WithTrace(ctx, h.log).Error("performer context missing")
+		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 
 	var request CreateTicketConfigsRequest
-	if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
-		hand.log.Warn("failed to decode tickets request",
-			append([]zap.Field{zap.Error(err)}, telemetry.TraceFields(ctx)...)...,
-		)
-		write.WriteHeader(http.StatusBadRequest)
+		telemetry.WithTrace(ctx, h.log).Warn("failed to decode tickets request", zap.Error(err))
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
@@ -53,20 +51,18 @@ func (hand *Handler) AddTickets(write http.ResponseWriter, req *http.Request) {
 		attribute.Int("configs.count", len(request.Configs)),
 	)
 
-	sectors := hand.conv.ToDomainTicketSectors(request.Configs)
+	sectors := h.conv.ToDomainTicketSectors(request.Configs)
 
-	if err := hand.srv.AddTicketConfig(ctx, actor, request.EventID, sectors); err != nil {
+	if err := h.srv.AddTicketConfig(ctx, actor, request.EventID, sectors); err != nil {
 		span.SetStatus(codes.Error, "failed to add ticket configurations")
-		write.WriteHeader(http.StatusInternalServerError)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	hand.log.Info("ticket configurations added",
-		append([]zap.Field{
-			zap.Int64("event_id", request.EventID),
-			zap.Int("sectors_added", len(sectors)),
-		}, telemetry.TraceFields(ctx)...)...,
+	telemetry.WithTrace(ctx, h.log).Info("ticket configurations added",
+		zap.Int64("event_id", request.EventID),
+		zap.Int("sectors_added", len(sectors)),
 	)
 
-	write.WriteHeader(http.StatusCreated)
+	w.WriteHeader(http.StatusCreated)
 }

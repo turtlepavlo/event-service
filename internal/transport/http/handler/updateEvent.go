@@ -25,41 +25,39 @@ import (
 // @Failure      401 {string} string "Unauthorized"
 // @Security     ApiKeyAuth
 // @Router       /events [put]
-func (hand *Handler) UpdateEvent(write http.ResponseWriter, req *http.Request) {
+func (h *Handler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 	var tracer = otel.Tracer("github.com/turtlepavlo/event-service/internal/transport/http/handler")
-	ctx, span := tracer.Start(req.Context(), "Handler.Update")
+	ctx, span := tracer.Start(r.Context(), "Handler.Update")
 	defer span.End()
 
 	actor, ok := ctx.Value(middleware.PerformerContextKey{}).(domain.Performer)
 	if !ok {
-		hand.log.Error("performer context missing", telemetry.TraceFields(ctx)...)
-		write.WriteHeader(http.StatusUnauthorized)
+		telemetry.WithTrace(ctx, h.log).Error("performer context missing")
+		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 
 	var request UpdateEventRequest
-	if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
-		hand.log.Warn("invalid update request body",
-			append([]zap.Field{zap.Error(err)}, telemetry.TraceFields(ctx)...)...,
-		)
-		write.WriteHeader(http.StatusBadRequest)
+		telemetry.WithTrace(ctx, h.log).Warn("invalid update request body", zap.Error(err))
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
 	span.SetAttributes(attribute.Int64("event.id", request.EventID))
 
-	event := hand.conv.ToDomainUpdateEvent(request)
+	event := h.conv.ToDomainUpdateEvent(request)
 
-	if err := hand.srv.UpdateEvent(ctx, actor, event); err != nil {
+	if err := h.srv.UpdateEvent(ctx, actor, event); err != nil {
 		span.SetStatus(codes.Error, "service update failed")
-		write.WriteHeader(http.StatusInternalServerError)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	hand.log.Info("event updated successfully",
-		append([]zap.Field{zap.Int64("event_id", request.EventID)}, telemetry.TraceFields(ctx)...)...,
+	telemetry.WithTrace(ctx, h.log).Info("event updated successfully",
+		zap.Int64("event_id", request.EventID),
 	)
 
-	write.WriteHeader(http.StatusNoContent)
+	w.WriteHeader(http.StatusNoContent)
 }

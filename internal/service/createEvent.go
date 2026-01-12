@@ -47,9 +47,7 @@ func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to create event")
-		srv.log.Error("failed to create event",
-			append([]zap.Field{zap.Error(err)}, telemetry.TraceFields(ctx)...)...,
-		)
+		telemetry.WithTrace(ctx, srv.log).Error("failed to create event", zap.Error(err))
 		return 0, err
 	}
 
