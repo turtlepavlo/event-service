@@ -29,14 +29,11 @@ jobs:
           cache: true
 
       - name: Configure private modules access
-        shell: bash
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           set -euo pipefail
-          echo "machine github.com login x-access-token password ${GH_PAT}" > ~/.netrc
-          chmod 600 ~/.netrc
-          git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://${GH_PAT}:x-oauth-basic@github.com/".insteadOf "https://github.com/"
           go env -w GOPRIVATE="${GOPRIVATE}"
           go env -w GONOSUMDB="${GONOSUMDB}"
 
@@ -64,14 +61,11 @@ jobs:
           cache: true
 
       - name: Configure private modules access
-        shell: bash
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           set -euo pipefail
-          echo "machine github.com login x-access-token password ${GH_PAT}" > ~/.netrc
-          chmod 600 ~/.netrc
-          git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://${GH_PAT}:x-oauth-basic@github.com/".insteadOf "https://github.com/"
           go env -w GOPRIVATE="${GOPRIVATE}"
           go env -w GONOSUMDB="${GONOSUMDB}"
 
@@ -118,7 +112,6 @@ jobs:
       LOGGER_LEVEL: info
       APP_NAME: event-service
       TELEMETRY_ENABLED: "false"
-
       INTEGRATION_TESTS: ${{ vars.INTEGRATION_TESTS }}
 
     steps:
@@ -132,14 +125,11 @@ jobs:
           cache: true
 
       - name: Configure private modules access
-        shell: bash
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           set -euo pipefail
-          echo "machine github.com login x-access-token password ${GH_PAT}" > ~/.netrc
-          chmod 600 ~/.netrc
-          git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://${GH_PAT}:x-oauth-basic@github.com/".insteadOf "https://github.com/"
           go env -w GOPRIVATE="${GOPRIVATE}"
           go env -w GONOSUMDB="${GONOSUMDB}"
 
@@ -166,14 +156,11 @@ jobs:
           cache: true
 
       - name: Configure private modules access
-        shell: bash
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           set -euo pipefail
-          echo "machine github.com login x-access-token password ${GH_PAT}" > ~/.netrc
-          chmod 600 ~/.netrc
-          git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://${GH_PAT}:x-oauth-basic@github.com/".insteadOf "https://github.com/"
           go env -w GOPRIVATE="${GOPRIVATE}"
           go env -w GONOSUMDB="${GONOSUMDB}"
 
