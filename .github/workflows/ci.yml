@@ -33,12 +33,17 @@ jobs:
           GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           set -euo pipefail
+          echo "Configuring access for private Go modules..."
           git config --global url."https://${GH_PAT}:x-oauth-basic@github.com/".insteadOf "https://github.com/"
           go env -w GOPRIVATE="${GOPRIVATE}"
           go env -w GONOSUMDB="${GONOSUMDB}"
+          echo "Verifying access to private module..."
+          git ls-remote https://github.com/turtlepavlo/sso || echo "Access failed!"
 
       - name: Download modules
-        run: go mod download
+        run: |
+          go clean -modcache
+          go mod download
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v6
@@ -70,12 +75,14 @@ jobs:
           go env -w GONOSUMDB="${GONOSUMDB}"
 
       - name: Download modules
-        run: go mod download
+        run: |
+          go clean -modcache
+          go mod download
 
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
-      - name: Run govulncheck (source mode)
+      - name: Run govulncheck
         run: govulncheck -mode=source ./...
 
   tests:
@@ -134,7 +141,9 @@ jobs:
           go env -w GONOSUMDB="${GONOSUMDB}"
 
       - name: Download modules
-        run: go mod download
+        run: |
+          go clean -modcache
+          go mod download
 
       - name: Run tests (race mode)
         env:
@@ -165,7 +174,9 @@ jobs:
           go env -w GONOSUMDB="${GONOSUMDB}"
 
       - name: Download modules
-        run: go mod download
+        run: |
+          go clean -modcache
+          go mod download
 
       - name: Build binaries
         run: go build -mod=readonly ./...
