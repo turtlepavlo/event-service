@@ -101,7 +101,6 @@ services:
         if [ ! -x /go/bin/govulncheck ]; then
           go install golang.org/x/vuln/cmd/govulncheck@latest
         fi
-        # source-режим зазвичай стабільніший по RAM
         /go/bin/govulncheck -mode=source ./...
 
         echo "=== build ==="

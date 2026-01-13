@@ -9,10 +9,10 @@ type Event struct {
 	PerformerID   int64
 	VenueID       int64
 	Name          string
-	DateStart     time.Time
-	DatePost      time.Time
-	DateSaleStart time.Time
-	IsSoldOut     bool
+	StartDate     time.Time
+	PostDate      time.Time
+	SaleStartDate time.Time
+	SoldOut       bool
 	MaxPriceCof   float64
 	MinPriceCof   float64
 }

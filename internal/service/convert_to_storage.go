@@ -15,28 +15,29 @@ func (c converte) toRepoEventModel(event *domain.Event) storage.Events {
 		PerformerID:   event.PerformerID,
 		VenueID:       event.VenueID,
 		Name:          event.Name,
-		DateStart:     event.DateStart,
-		IsSoldOut:     event.IsSoldOut,
-		DatePost:      event.DatePost,
-		DateSaleStart: event.DateSaleStart,
+		DateStart:     event.StartDate,
+		SoldOut:       event.SoldOut,
+		PostDate:      event.PostDate,
+		SaleStartDate: event.SaleStartDate,
 		MaxPriceCof:   event.MaxPriceCof,
 		MinPriceCof:   event.MinPriceCof,
 	}
 }
 
-func (c converte) toRepoTickets(eventID, venueID int64, sectors []domain.TicketSector) []storage.Tickets {
+func (c converte) toRepoTickets(venueID int64, sectors []domain.TicketSector) []storage.Tickets {
 	var tickets []storage.Tickets
 	for _, s := range sectors {
 		for row := int64(1); row <= s.RowsCount; row++ {
 			for seat := int64(1); seat <= s.SeatsPerRow; seat++ {
 				tickets = append(tickets, storage.Tickets{
-					EventID:    eventID,
+					EventID:    0,
 					VenueID:    venueID,
 					SectorName: s.Name,
-					RowNo:      row,
-					SeatNo:     seat,
+					RowNumber:  row,
+					SeatNumber: seat,
 					Price:      s.Price,
 					Status:     statusCreated,
+					UserID:     0,
 				})
 			}
 		}

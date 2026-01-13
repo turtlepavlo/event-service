@@ -8,11 +8,9 @@ import (
 )
 
 type EventStore interface {
-	CreateEvent(ctx context.Context, event storage.Events) (int64, error)
+	CreateEventWithTickets(ctx context.Context, event storage.Events, tickets []storage.Tickets) (int64, error)
 	UpdateEvent(ctx context.Context, event storage.Events) error
-	CreateTickets(ctx context.Context, tickets []storage.Tickets) error
 	GetEventPerformerID(ctx context.Context, eventID int64) (int64, error)
-	GetVenueID(ctx context.Context, eventID int64) (int64, error)
 }
 
 type EventService struct {

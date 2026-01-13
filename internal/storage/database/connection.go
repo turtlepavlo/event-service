@@ -37,13 +37,8 @@ func New(ctx context.Context, config Config, zapLogger *zap.Logger) (*Database, 
 		int(config.StatementTimeout.Milliseconds()),
 	)
 
-	gormInternalLogger := &ZapGormLogger{
-		ZapLogger: log.With(zap.String("component", "gorm")),
-		LogLevel:  logger.Info,
-	}
-
 	gormConnection, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
-		Logger: gormInternalLogger,
+		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
 		log.Error("failed to open gorm connection", zap.Error(err))
@@ -51,11 +46,13 @@ func New(ctx context.Context, config Config, zapLogger *zap.Logger) (*Database, 
 	}
 
 	if err := gormConnection.Use(tracing.NewPlugin(tracing.WithoutQueryVariables())); err != nil {
+		log.Error("failed to init gorm otel plugin", zap.Error(err))
 		return nil, err
 	}
 
 	sqlConnection, err := gormConnection.DB()
 	if err != nil {
+		log.Error("failed to get sql connection from gorm", zap.Error(err))
 		return nil, err
 	}
 

@@ -14,9 +14,9 @@ func (c *Converter) ToDomainCreateEvent(req CreateEventRequest) *domain.Event {
 	return &domain.Event{
 		VenueID:       req.VenueID,
 		Name:          req.Name,
-		DateStart:     req.DateStart,
-		DatePost:      req.DatePost,
-		DateSaleStart: req.DateSaleStart,
+		StartDate:     req.DateStart,
+		PostDate:      req.PostDate,
+		SaleStartDate: req.SaleStartDate,
 		MaxPriceCof:   req.MaxPriceCof,
 		MinPriceCof:   req.MinPriceCof,
 	}
@@ -26,21 +26,21 @@ func (c *Converter) ToDomainUpdateEvent(req UpdateEventRequest) *domain.Event {
 	return &domain.Event{
 		ID:          req.EventID,
 		Name:        req.Name,
-		DateStart:   req.DateStart,
+		StartDate:   req.DateStart,
 		MaxPriceCof: req.MaxPriceCof,
 		MinPriceCof: req.MinPriceCof,
 	}
 }
 
-func (c *Converter) ToDomainTicketSectors(configs []TicketConfig) []domain.TicketSector {
-	sectors := make([]domain.TicketSector, 0, len(configs))
-	for _, cfg := range configs {
+func (c *Converter) ToDomainTicketSectors(constructor []TicketConstructor) []domain.TicketSector {
+	sectors := make([]domain.TicketSector, 0, len(constructor))
+	for _, item := range constructor {
 		sectors = append(sectors, domain.TicketSector{
-			Name:        cfg.Name,
-			Type:        cfg.Type,
-			Price:       cfg.Price,
-			RowsCount:   cfg.RowsCount,
-			SeatsPerRow: cfg.SeatsPerRow,
+			Name:        item.Name,
+			Type:        item.Type,
+			Price:       item.Price,
+			RowsCount:   item.RowsCount,
+			SeatsPerRow: item.SeatsPerRow,
 		})
 	}
 	return sectors

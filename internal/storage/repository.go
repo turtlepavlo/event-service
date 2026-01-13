@@ -24,40 +24,64 @@ func NewRepository(db *gorm.DB, log *zap.Logger) *Repository {
 	}
 }
 
-func (repo *Repository) CreateEvent(ctx context.Context, event Events) (int64, error) {
-	const op = "Repository.CreateEvent"
-	var tracer = otel.Tracer("github.com/turtlepavlo/event-service/internal/repository")
+func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events, tickets []Tickets) (int64, error) {
+	const op = "Repository.CreateEventWithTickets"
+	var tracer = otel.Tracer("event-service/internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
-			attribute.String("db.operation", "INSERT"),
+			attribute.String("db.operation", "TX_INSERT_EVENT_AND_TICKETS"),
 			attribute.String("event_name", event.Name),
+			attribute.Int("tickets_count", len(tickets)),
 		),
 	)
 	defer span.End()
 
-	if err := repo.db.WithContext(ctx).Create(&event).Error; err != nil {
+	var eventID int64
+
+	err := repo.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.WithContext(ctx).Create(&event).Error; err != nil {
+			return err
+		}
+		eventID = event.ID
+
+		for i := range tickets {
+			tickets[i].EventID = eventID
+			if tickets[i].VenueID == 0 {
+				tickets[i].VenueID = event.VenueID
+			}
+		}
+
+		if err := tx.WithContext(ctx).CreateInBatches(&tickets, 1000).Error; err != nil {
+			return err
+		}
+
+		return nil
+	})
+
+	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "insert failed")
-		telemetry.WithTrace(ctx, repo.log).Error("failed to create event",
+		span.SetStatus(codes.Error, "transaction failed")
+		telemetry.WithTrace(ctx, repo.log).Error("failed to create event with tickets",
 			zap.String("event_name", event.Name),
 			zap.Error(err),
 		)
 		return 0, err
 	}
 
-	span.SetAttributes(attribute.Int64("event_id", event.ID))
-	telemetry.WithTrace(ctx, repo.log).Debug("event created successfully",
-		zap.Int64("event_id", event.ID),
+	span.SetAttributes(attribute.Int64("event_id", eventID))
+	telemetry.WithTrace(ctx, repo.log).Info("event with tickets created successfully",
+		zap.Int64("event_id", eventID),
+		zap.Int("tickets_count", len(tickets)),
 	)
 
-	return event.ID, nil
+	return eventID, nil
 }
 
 func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	const op = "Repository.UpdateEvent"
-	var tracer = otel.Tracer("github.com/turtlepavlo/event-service/internal/repository")
+	var tracer = otel.Tracer("event-service/internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -68,7 +92,10 @@ func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	)
 	defer span.End()
 
-	if err := repo.db.WithContext(ctx).Model(&Events{ID: event.ID}).Updates(&event).Error; err != nil {
+	if err := repo.db.WithContext(ctx).
+		Model(&Events{ID: event.ID}).
+		Updates(&event).Error; err != nil {
+
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update failed")
 		telemetry.WithTrace(ctx, repo.log).Error("failed to update event",
@@ -82,44 +109,9 @@ func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	return nil
 }
 
-func (repo *Repository) CreateTickets(ctx context.Context, tickets []Tickets) error {
-	const op = "Repository.CreateTickets"
-	var tracer = otel.Tracer("github.com/turtlepavlo/event-service/internal/repository")
-
-	ctx, span := tracer.Start(ctx, op,
-		trace.WithAttributes(
-			attribute.String("db.system", "postgresql"),
-			attribute.String("db.operation", "INSERT_BATCH"),
-			attribute.Int("tickets_count", len(tickets)),
-		),
-	)
-	defer span.End()
-
-	if len(tickets) == 0 {
-		return nil
-	}
-
-	if err := repo.db.WithContext(ctx).CreateInBatches(&tickets, 1000).Error; err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "bulk insert failed")
-		telemetry.WithTrace(ctx, repo.log).Error("failed to bulk insert tickets",
-			zap.Int("count", len(tickets)),
-			zap.Error(err),
-		)
-		return err
-	}
-
-	telemetry.WithTrace(ctx, repo.log).Info("tickets inserted successfully",
-		zap.Int64("event_id", tickets[0].EventID),
-		zap.Int("count", len(tickets)),
-	)
-
-	return nil
-}
-
 func (repo *Repository) GetEventPerformerID(ctx context.Context, eventID int64) (int64, error) {
 	const op = "Repository.GetEventPerformerID"
-	var tracer = otel.Tracer("github.com/turtlepavlo/event-service/internal/repository")
+	var tracer = otel.Tracer("event-service/internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -147,14 +139,4 @@ func (repo *Repository) GetEventPerformerID(ctx context.Context, eventID int64) 
 	}
 
 	return performerID, nil
-}
-
-func (repo *Repository) GetVenueID(ctx context.Context, eventID int64) (int64, error) {
-	var venueID int64
-	err := repo.db.WithContext(ctx).
-		Model(&Events{}).
-		Select("venue_id").
-		Where("id = ?", eventID).
-		Scan(&venueID).Error
-	return venueID, err
 }

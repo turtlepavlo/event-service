@@ -8,9 +8,8 @@ import (
 )
 
 type EventService interface {
-	CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event) (int64, error)
+	CreateEventWithTickets(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector) (int64, error)
 	UpdateEvent(ctx context.Context, actor domain.Performer, event *domain.Event) error
-	AddTicketConfig(ctx context.Context, actor domain.Performer, eventID int64, sectors []domain.TicketSector) error
 }
 
 type Handler struct {

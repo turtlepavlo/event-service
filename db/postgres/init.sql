@@ -6,9 +6,9 @@ CREATE TABLE IF NOT EXISTS events (
     venue_id BIGINT NOT NULL,
     name VARCHAR(255) NOT NULL,
     date_start TIMESTAMPTZ NOT NULL,
-    is_sold_out BOOLEAN DEFAULT FALSE,
-    date_post TIMESTAMPTZ NOT NULL,
-    date_sale_start TIMESTAMPTZ NOT NULL,
+    sold_out BOOLEAN DEFAULT FALSE,
+    post_date TIMESTAMPTZ NOT NULL,
+    sale_start_date TIMESTAMPTZ NOT NULL,
     max_price_cof DOUBLE PRECISION NOT NULL,
     min_price_cof DOUBLE PRECISION NOT NULL
 );
@@ -18,8 +18,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     venue_id BIGINT NOT NULL,
     sector_name VARCHAR(100) NOT NULL,
-    row_no INT NOT NULL,
-    seat_no INT NOT NULL,
+    row_number INT NOT NULL,
+    seat_number INT NOT NULL,
     price BIGINT NOT NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'created',
     user_id BIGINT DEFAULT NULL,
