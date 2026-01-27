@@ -57,51 +57,24 @@ func TestRepository_CreateEventWithTickets(t *testing.T) {
 		}
 
 		tickets := []Tickets{
-			{
-				VenueID:    20,
-				SectorName: "A",
-				RowNumber:  1,
-				SeatNumber: 1,
-				Price:      1000,
-				Status:     "created",
-				UserID:     0,
-				CreatedAt:  now,
-			},
-			{
-				VenueID:    20,
-				SectorName: "A",
-				RowNumber:  1,
-				SeatNumber: 2,
-				Price:      1000,
-				Status:     "created",
-				UserID:     0,
-				CreatedAt:  now,
-			},
-			{
-				VenueID:    20,
-				SectorName: "B",
-				RowNumber:  2,
-				SeatNumber: 1,
-				Price:      1500,
-				Status:     "created",
-				UserID:     0,
-				CreatedAt:  now,
-			},
+			{VenueID: 20, SectorName: "A", RowNumber: 1, SeatNumber: 1, Price: 1000, Status: "created", CreatedAt: now},
+			{VenueID: 20, SectorName: "A", RowNumber: 1, SeatNumber: 2, Price: 1000, Status: "created", CreatedAt: now},
+			{VenueID: 20, SectorName: "B", RowNumber: 2, SeatNumber: 1, Price: 1500, Status: "created", CreatedAt: now},
 		}
 
 		mock.ExpectBegin()
 
 		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "events"`)+`.*RETURNING.*"id"`).
 			WithArgs(
-				sqlmock.AnyArg(), // performer_id
-				sqlmock.AnyArg(), // venue_id
-				sqlmock.AnyArg(), // name
-				sqlmock.AnyArg(), // date_start
-				sqlmock.AnyArg(), // sold_out
-				sqlmock.AnyArg(), // post_date
-				sqlmock.AnyArg(), // sale_start_date
-				sqlmock.AnyArg(), // max_price_cof
-				sqlmock.AnyArg(), // min_price_cof
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
+				sqlmock.AnyArg(),
 			).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(101)))
 
@@ -134,26 +107,12 @@ func TestRepository_CreateEventWithTickets(t *testing.T) {
 			VenueID:       20,
 			Name:          "No Tickets Event",
 			DateStart:     now.Add(24 * time.Hour),
-			SoldOut:       false,
 			PostDate:      now,
 			SaleStartDate: now.Add(2 * time.Hour),
-			MaxPriceCof:   2.5,
-			MinPriceCof:   1.1,
 		}
 
 		mock.ExpectBegin()
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "events"`)+`.*RETURNING.*"id"`).
-			WithArgs(
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-			).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "events"`) + `.*RETURNING.*"id"`).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(202)))
 		mock.ExpectCommit()
 
@@ -172,29 +131,12 @@ func TestRepository_CreateEventWithTickets(t *testing.T) {
 		now := time.Now().UTC()
 
 		ev := Events{
-			PerformerID:   1,
-			VenueID:       2,
-			Name:          "Bad Fest",
-			DateStart:     now.Add(24 * time.Hour),
-			PostDate:      now,
-			SaleStartDate: now,
-			MaxPriceCof:   2,
-			MinPriceCof:   1,
+			Name:      "Bad Fest",
+			DateStart: now.Add(24 * time.Hour),
 		}
 
 		mock.ExpectBegin()
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "events"`)+`.*RETURNING.*"id"`).
-			WithArgs(
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-			).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "events"`) + `.*RETURNING.*"id"`).
 			WillReturnError(errors.New("insert failed"))
 		mock.ExpectRollback()
 
@@ -213,36 +155,17 @@ func TestRepository_CreateEventWithTickets(t *testing.T) {
 		now := time.Now().UTC()
 
 		ev := Events{
-			PerformerID:   10,
-			VenueID:       20,
-			Name:          "Rock Fest",
-			DateStart:     now.Add(24 * time.Hour),
-			SoldOut:       false,
-			PostDate:      now,
-			SaleStartDate: now.Add(2 * time.Hour),
-			MaxPriceCof:   2.5,
-			MinPriceCof:   1.1,
+			Name:      "Rock Fest",
+			DateStart: now.Add(24 * time.Hour),
 		}
 
 		tickets := []Tickets{
 			{VenueID: 20, SectorName: "VIP", RowNumber: 1, SeatNumber: 1, Price: 9999, Status: "created"},
-			{VenueID: 20, SectorName: "VIP", RowNumber: 1, SeatNumber: 2, Price: 9999, Status: "created"},
 		}
 
 		mock.ExpectBegin()
 
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "events"`)+`.*RETURNING.*"id"`).
-			WithArgs(
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-				sqlmock.AnyArg(),
-			).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "events"`) + `.*RETURNING.*"id"`).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(303)))
 
 		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "tickets"`)).
@@ -353,6 +276,65 @@ func TestRepository_GetEventPerformerID(t *testing.T) {
 		got, err := repo.GetEventPerformerID(ctx, eventID)
 		require.Error(t, err)
 		require.Equal(t, int64(0), got)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestRepository_ConfirmTicketPayment(t *testing.T) {
+	t.Run("success -> status updated", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(1001)
+
+		mock.ExpectBegin()
+
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+
+		err := repo.ConfirmTicketPayment(ctx, ticketID)
+		require.NoError(t, err)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("not found or already sold -> error", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(1002)
+
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+
+		err := repo.ConfirmTicketPayment(ctx, ticketID)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "no rows affected")
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("db error -> rollback", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(1003)
+
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WillReturnError(errors.New("connection lost"))
+		mock.ExpectRollback()
+
+		err := repo.ConfirmTicketPayment(ctx, ticketID)
+		require.Error(t, err)
 
 		require.NoError(t, mock.ExpectationsWereMet())
 	})

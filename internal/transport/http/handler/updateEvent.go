@@ -26,7 +26,7 @@ import (
 // @Security     ApiKeyAuth
 // @Router       /events [put]
 func (h *Handler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
-	var tracer = otel.Tracer("event-service/internal/transport/http/handler")
+	tracer := otel.Tracer("event-service/internal/transport/http/handler")
 	ctx, span := tracer.Start(r.Context(), "Handler.Update")
 	defer span.End()
 

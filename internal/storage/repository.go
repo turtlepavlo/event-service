@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 
 	"github.com/turtlepavlo/event-service/internal/lib/telemetry"
 	"go.opentelemetry.io/otel"
@@ -26,7 +27,7 @@ func NewRepository(db *gorm.DB, log *zap.Logger) *Repository {
 
 func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events, tickets []Tickets) (int64, error) {
 	const op = "Repository.CreateEventWithTickets"
-	var tracer = otel.Tracer("event-service/internal/repository")
+	tracer := otel.Tracer("event-service/internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -59,7 +60,6 @@ func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events
 
 		return nil
 	})
-
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "transaction failed")
@@ -81,7 +81,7 @@ func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events
 
 func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	const op = "Repository.UpdateEvent"
-	var tracer = otel.Tracer("event-service/internal/repository")
+	tracer := otel.Tracer("event-service/internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -95,7 +95,6 @@ func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	if err := repo.db.WithContext(ctx).
 		Model(&Events{ID: event.ID}).
 		Updates(&event).Error; err != nil {
-
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update failed")
 		telemetry.WithTrace(ctx, repo.log).Error("failed to update event",
@@ -109,9 +108,32 @@ func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	return nil
 }
 
+func (r *Repository) ConfirmTicketPayment(ctx context.Context, ticketID int64) error {
+	const op = "storage.postgres.ConfirmTicketPayment"
+	log := r.log.With(zap.String("op", op), zap.Int64("ticket_id", ticketID))
+
+	result := r.db.WithContext(ctx).
+		Model(&Tickets{}).
+		Where("id = ? AND status = ?", ticketID, "created").
+		Update("status", "sold")
+
+	if result.Error != nil {
+		log.Error("database error during status update", zap.Error(result.Error))
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		log.Warn("no rows updated: ticket already processed or not found")
+		return errors.New("no rows affected")
+	}
+
+	log.Debug("database: ticket status successfully updated to sold")
+	return nil
+}
+
 func (repo *Repository) GetEventPerformerID(ctx context.Context, eventID int64) (int64, error) {
 	const op = "Repository.GetEventPerformerID"
-	var tracer = otel.Tracer("event-service/internal/repository")
+	tracer := otel.Tracer("event-service/internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -122,21 +144,33 @@ func (repo *Repository) GetEventPerformerID(ctx context.Context, eventID int64) 
 	)
 	defer span.End()
 
-	var performerID int64
-	err := repo.db.WithContext(ctx).
-		Model(&Events{}).
-		Select("performer_id").
-		Where("id = ?", eventID).
-		Scan(&performerID).Error
+	log := telemetry.WithTrace(ctx, repo.log).With(
+		zap.String("op", op),
+		zap.Int64("event_id", eventID),
+	)
 
-	if err != nil {
-		span.RecordError(err)
-		telemetry.WithTrace(ctx, repo.log).Error("failed to get event performer_id",
-			zap.Int64("event_id", eventID),
-			zap.Error(err),
-		)
-		return 0, err
+	var rrow row
+
+	tx := repo.db.WithContext(ctx).
+		Model(&Events{}).
+		Select(`"performer_id"`).
+		Where("id = ?", eventID).
+		Scan(&rrow)
+
+	if tx.Error != nil {
+		span.RecordError(tx.Error)
+		span.SetStatus(codes.Error, "select failed")
+		log.Error("failed to get event performer id", zap.Error(tx.Error))
+		return 0, tx.Error
 	}
 
-	return performerID, nil
+	if tx.RowsAffected == 0 {
+		log.Debug("event performer id not found (empty result)")
+		return 0, nil
+	}
+
+	span.SetAttributes(attribute.Int64("performer_id", rrow.PerformerID))
+	log.Debug("event performer id fetched", zap.Int64("performer_id", rrow.PerformerID))
+
+	return rrow.PerformerID, nil
 }

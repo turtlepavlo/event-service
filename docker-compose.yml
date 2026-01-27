@@ -21,6 +21,13 @@ x-event-service-common-env: &event-service-common-env
   OTEL_SERVICE_NAME: ${TELEMETRY_SERVICE_NAME:-event-service}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${TELEMETRY_EXPORTER_ENDPOINT:-otel-collector:4317}
 
+  KAFKA_HOST: ${KAFKA_HOST:-kafka}
+  KAFKA_PORT: ${KAFKA_PORT:-29092}
+  KAFKA_TOPIC: ${KAFKA_TOPIC:-payment_events}
+  KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP:-event_service_group}
+  KAFKA_MIN_BYTES: ${KAFKA_MIN_BYTES:-10240}
+  KAFKA_MAX_BYTES: ${KAFKA_MAX_BYTES:-10485760}
+
 services:
   event-db:
     image: postgres:15-alpine
@@ -71,6 +78,7 @@ services:
     command: >
       /bin/sh -ec "
       set -e;
+
       apk add --no-cache su-exec >/dev/null 2>&1 || true;
 
       mkdir -p /var/lib/postgresql/data;
@@ -108,6 +116,28 @@ services:
         condition: service_healthy
     ports:
       - "${HTTP_PORT_HOST:-6660}:6660"
+    networks:
+      - default
+      - monitoring_net
+      - analytics_net
+    restart: unless-stopped
+
+  event-consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.consumer
+      ssh:
+        - default
+    container_name: event-consumer
+    env_file:
+      - .env
+    environment:
+      <<: *event-service-common-env
+    depends_on:
+      event-db:
+        condition: service_healthy
+      event-db-replica:
+        condition: service_healthy
     networks:
       - default
       - monitoring_net
@@ -162,7 +192,6 @@ services:
     networks:
       - analytics_net
     restart: "no"
-
     entrypoint: []
     command:
       - /bin/sh
@@ -295,7 +324,6 @@ services:
           echo "--- 5) List connectors ---"
           curl -fsS "http://event-debezium:8083/connectors"
           echo
-
 
 volumes:
   event_service_db_data:

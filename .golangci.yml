@@ -24,6 +24,9 @@ linters:
     - noctx
     - rowserrcheck
     - sqlclosecheck
+    - whitespace
+    - gofumpt
+
 
 linters-settings:
   govet:

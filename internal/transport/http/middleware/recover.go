@@ -14,7 +14,6 @@ import (
 )
 
 func Recover(cfg transport.Config, zapLog *zap.Logger) func(http.Handler) http.Handler {
-
 	if !cfg.RecoverEnabled {
 		return func(next http.Handler) http.Handler { return next }
 	}

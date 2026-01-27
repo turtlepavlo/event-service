@@ -10,9 +10,7 @@ import (
 	"go.uber.org/zap"
 )
 
-var (
-	ErrInvalidToken = errors.New("invalid token")
-)
+var ErrInvalidToken = errors.New("invalid token")
 
 type Validator struct {
 	secretKey []byte
@@ -40,7 +38,6 @@ func (validator *Validator) Validate(ctx context.Context, tokenString string) (*
 		}
 		return validator.secretKey, nil
 	})
-
 	if err != nil {
 		telemetry.WithTrace(ctx, validator.log).Warn("token parsing failed", zap.Error(err))
 		return nil, ErrInvalidToken

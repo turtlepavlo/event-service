@@ -17,6 +17,7 @@ import (
 	"github.com/turtlepavlo/event-service/internal/service"
 	"github.com/turtlepavlo/event-service/internal/storage"
 	"github.com/turtlepavlo/event-service/internal/storage/database"
+	"github.com/turtlepavlo/event-service/internal/transport/consumer"
 	"github.com/turtlepavlo/event-service/internal/transport/http/handler"
 	"github.com/turtlepavlo/sso/pkg/logger"
 	"github.com/turtlepavlo/sso/pkg/telemetry"
@@ -92,6 +93,23 @@ func main() {
 		cfg.Transport.JWTSecret,
 		zapLogger,
 	)
+
+	kafkaBrokerAddr := fmt.Sprintf("%s:%d", cfg.Consumer.Host, cfg.Consumer.Port)
+
+	paymentConsumer := consumer.NewConsumer(
+		[]string{kafkaBrokerAddr},
+		cfg.Consumer,
+		zapLogger,
+		eventService,
+	)
+
+	go paymentConsumer.Start(ctx)
+
+	defer func() {
+		if err := paymentConsumer.Close(); err != nil {
+			zapLogger.Error("kafka consumer close failed", zap.Error(err))
+		}
+	}()
 
 	eventHandler := handler.New(
 		eventService,

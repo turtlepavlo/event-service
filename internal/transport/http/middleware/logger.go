@@ -14,7 +14,7 @@ import (
 )
 
 func AccessLog(cfg transport.Config, zapLog *zap.Logger) func(http.Handler) http.Handler {
-	var tracer = otel.Tracer("event-service/internal/transport/http/middleware/logger")
+	tracer := otel.Tracer("event-service/internal/transport/http/middleware/logger")
 
 	if !cfg.LoggerEnabled {
 		return func(next http.Handler) http.Handler { return next }

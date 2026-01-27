@@ -13,7 +13,7 @@ import (
 )
 
 func (srv *EventService) UpdateEvent(ctx context.Context, actor domain.Performer, event *domain.Event) error {
-	var tracer = otel.Tracer("event-service/internal/service")
+	tracer := otel.Tracer("event-service/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.UpdateEvent")
 	defer span.End()
 

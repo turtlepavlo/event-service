@@ -15,8 +15,10 @@ import (
 
 type PerformerContextKey struct{}
 
-const authorization = "Authorization"
-const bearer = "Bearer"
+const (
+	authorization = "Authorization"
+	bearer        = "Bearer"
+)
 
 type TokenValidator interface {
 	Validate(ctx context.Context, token string) (*domain.Performer, error)

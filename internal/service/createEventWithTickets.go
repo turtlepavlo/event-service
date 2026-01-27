@@ -16,7 +16,7 @@ import (
 const performer = "performer"
 
 func (srv *EventService) CreateEventWithTickets(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector) (int64, error) {
-	var tracer = otel.Tracer("event-service/internal/service")
+	tracer := otel.Tracer("event-service/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.CreateEventWithTickets")
 	defer span.End()
 

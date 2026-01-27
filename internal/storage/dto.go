@@ -27,3 +27,7 @@ type Tickets struct {
 	UserID     int64     `gorm:"column:user_id;default:0"`
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
 }
+
+type row struct {
+	PerformerID int64 `gorm:"column:performer_id"`
+}
