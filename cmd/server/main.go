@@ -58,7 +58,7 @@ func main() {
 
 	shutdownTracing, err := telemetry.InitTracing(ctx, cfg.Telemetry)
 	if err != nil {
-		zapLogger.Error("tracing init failed", zap.Error(err))
+		zapLogger.Fatal("tracing init failed", zap.Error(err))
 		return
 	}
 	defer func() {
@@ -71,7 +71,7 @@ func main() {
 
 	db, err := database.New(ctx, cfg.DB, zapLogger)
 	if err != nil {
-		zapLogger.Error("database connection failed", zap.Error(err))
+		zapLogger.Fatal("database connection failed", zap.Error(err))
 		return
 	}
 	defer func() {
