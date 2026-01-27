@@ -13,8 +13,6 @@ import (
 	"go.uber.org/zap"
 )
 
-const performer = "performer"
-
 func (srv *EventService) CreateEventWithTickets(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector) (int64, error) {
 	tracer := otel.Tracer("event-service/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.CreateEventWithTickets")
@@ -22,7 +20,7 @@ func (srv *EventService) CreateEventWithTickets(ctx context.Context, actor domai
 
 	log := telemetry.WithTrace(ctx, srv.log)
 
-	if actor.Role != performer {
+	if actor.Role != Performer {
 		err := errors.New("access denied")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "forbidden")

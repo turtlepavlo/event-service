@@ -37,16 +37,17 @@ func main() {
 
 	cfg, err := Load(ctx)
 	if err != nil {
-		log.Printf("config load failed: %v", err)
+		log.Fatalf("config load failed: %v", err)
 		return
 	}
-	defer stopNotification()
 
 	zapLogger, shutdownLogger, err := logger.New(cfg.Logger)
 	if err != nil {
-		log.Printf("logger init failed: %v", err)
+		log.Fatalf("logger init failed: %v", err)
 		return
 	}
+
+	defer stopNotification()
 	defer func() {
 		shutdownContext, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelShutdown()

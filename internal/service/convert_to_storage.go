@@ -5,8 +5,6 @@ import (
 	"github.com/turtlepavlo/event-service/internal/storage"
 )
 
-const statusCreated = "created"
-
 type converte struct{}
 
 func (c converte) toRepoEventModel(event *domain.Event) storage.Events {
@@ -25,22 +23,32 @@ func (c converte) toRepoEventModel(event *domain.Event) storage.Events {
 }
 
 func (c converte) toRepoTickets(venueID int64, sectors []domain.TicketSector) []storage.Tickets {
-	var tickets []storage.Tickets
+	var count int
 	for _, s := range sectors {
-		for row := int64(1); row <= s.RowsCount; row++ {
-			for seat := int64(1); seat <= s.SeatsPerRow; seat++ {
-				tickets = append(tickets, storage.Tickets{
-					EventID:    0,
-					VenueID:    venueID,
-					SectorName: s.Name,
-					RowNumber:  row,
-					SeatNumber: seat,
-					Price:      s.Price,
-					Status:     statusCreated,
-					UserID:     0,
-				})
+		count += int(s.RowsCount * s.SeatsPerRow)
+	}
+	tickets := make([]storage.Tickets, count)
+	var i int
+	for _, s := range sectors {
+		base := storage.Tickets{
+			VenueID:    venueID,
+			SectorName: s.Name,
+			Price:      s.Price,
+			Status:     "created",
+			UserID:     0,
+		}
+		rows := int(s.RowsCount)
+		seats := int(s.SeatsPerRow)
+		for r := 0; r < rows; r++ {
+			rowNum := int64(r + 1)
+			for st := 0; st < seats; st++ {
+				tickets[i] = base
+				tickets[i].RowNumber = rowNum
+				tickets[i].SeatNumber = int64(st + 1)
+				i++
 			}
 		}
 	}
+
 	return tickets
 }

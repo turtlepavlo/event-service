@@ -7,6 +7,11 @@ import (
 	"go.uber.org/zap"
 )
 
+const (
+	StatusCreated = "created"
+	Performer     = "performer"
+)
+
 type EventStore interface {
 	CreateEventWithTickets(ctx context.Context, event storage.Events, tickets []storage.Tickets) (int64, error)
 	UpdateEvent(ctx context.Context, event storage.Events) error
