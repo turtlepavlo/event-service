@@ -265,7 +265,6 @@ func (r *Repository) ConfirmTicketRefund(ctx context.Context, ticketID int64) er
 		err := r.db.WithContext(ctx).
 			Select("id", "status", "user_id").
 			First(&ticket, ticketID).Error
-
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				log.Warn("ticket not found for refund confirmation")
