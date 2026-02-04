@@ -226,3 +226,71 @@ func (repo *Repository) TransferTicket(ctx context.Context, in domain.TicketTran
 
 	return nil
 }
+
+func (r *Repository) ConfirmTicketRefund(ctx context.Context, ticketID int64) error {
+	const op = "storage.postgres.ConfirmTicketRefund"
+	tracer := otel.Tracer("internal/repository")
+
+	ctx, span := tracer.Start(ctx, op,
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "UPDATE"),
+			attribute.Int64("ticket_id", ticketID),
+		),
+	)
+	defer span.End()
+
+	log := telemetry.WithTrace(ctx, r.log).With(
+		zap.String("op", op),
+		zap.Int64("ticket_id", ticketID),
+	)
+
+	result := r.db.WithContext(ctx).
+		Model(&Tickets{}).
+		Where("id = ? AND (status <> ? OR user_id <> ?)", ticketID, StatusCreated, 0).
+		Updates(map[string]interface{}{
+			"status":  StatusCreated,
+			"user_id": 0,
+		})
+
+	if result.Error != nil {
+		span.RecordError(result.Error)
+		span.SetStatus(codes.Error, "update failed")
+		log.Error("database error during refund reset update", zap.Error(result.Error))
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		var ticket Tickets
+		err := r.db.WithContext(ctx).
+			Select("id", "status", "user_id").
+			First(&ticket, ticketID).Error
+
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				log.Warn("ticket not found for refund confirmation")
+				span.SetStatus(codes.Error, "ticket not found")
+				return errors.New("ticket not found")
+			}
+
+			log.Error("failed to verify ticket state after no rows affected", zap.Error(err))
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "verification failed")
+			return err
+		}
+
+		if ticket.Status == StatusCreated && ticket.UserID == 0 {
+			log.Debug("ticket already reset (idempotent refund confirmation)")
+			span.SetStatus(codes.Ok, "already reset")
+			return nil
+		}
+
+		log.Warn("no rows affected: unexpected ticket state")
+		span.SetStatus(codes.Error, "no rows affected")
+		return errors.New("no rows affected")
+	}
+
+	log.Info("ticket reset after refund", zap.Int64("rows_affected", result.RowsAffected))
+	span.SetAttributes(attribute.Int64("db.rows_affected", result.RowsAffected))
+	return nil
+}

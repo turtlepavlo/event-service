@@ -19,6 +19,7 @@ type EventStore interface {
 	GetEventPerformerID(ctx context.Context, eventID int64) (int64, error)
 	ConfirmTicketPayment(ctx context.Context, ticketID int64) error
 	TransferTicket(ctx context.Context, transfer domain.TicketTransfer) error
+	ConfirmTicketRefund(ctx context.Context, ticketID int64) error
 }
 
 type EventService struct {

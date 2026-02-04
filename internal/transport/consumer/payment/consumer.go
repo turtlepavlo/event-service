@@ -7,10 +7,16 @@ import (
 	"go.uber.org/zap"
 )
 
-const StatusSucceeded = "SUCCEEDED"
+const (
+	StatusSucceeded = "SUCCEEDED"
+	StatusPaid      = "PAID"
+	StatusRefund    = "REFUND"
+	StatusRefunded  = "REFUNDED"
+)
 
 type Service interface {
 	ConfirmTicketPayment(ctx context.Context, ticketID int64) error
+	ConfirmTicketRefund(ctx context.Context, ticketID int64) error
 }
 
 type Consumer struct {
