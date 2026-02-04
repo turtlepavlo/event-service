@@ -1,10 +1,9 @@
-package consumer
+package payment
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"strconv"
 	"time"
@@ -39,9 +38,6 @@ func (c *Consumer) Start(ctx context.Context) {
 				zap.String("key", string(m.Key)),
 				zap.Int64("offset", m.Offset),
 			)
-
-			time.Sleep(time.Second)
-			continue
 		}
 
 		if err := c.reader.CommitMessages(ctx, m); err != nil {
@@ -51,12 +47,12 @@ func (c *Consumer) Start(ctx context.Context) {
 }
 
 func (c *Consumer) handleMessage(ctx context.Context, value []byte) error {
-	var event PaymentConfirmedEvent
+	var event ConfirmedEvent
 	if err := json.Unmarshal(value, &event); err != nil {
-		return fmt.Errorf("unmarshal event: %w", err)
+		return err
 	}
 
-	if event.Status != "succeeded" {
+	if event.Status != StatusSucceeded {
 		c.logger.Debug("skipping payment event",
 			zap.String("status", event.Status),
 			zap.String("order_id", event.OrderID),
@@ -66,7 +62,7 @@ func (c *Consumer) handleMessage(ctx context.Context, value []byte) error {
 
 	ticketID, err := strconv.ParseInt(event.OrderID, 10, 64)
 	if err != nil {
-		return fmt.Errorf("invalid ticket id format '%s': %w", event.OrderID, err)
+		return err
 	}
 
 	log := telemetry.WithTrace(ctx, c.logger)

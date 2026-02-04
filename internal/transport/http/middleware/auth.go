@@ -25,10 +25,6 @@ type TokenValidator interface {
 }
 
 func Auth(validator TokenValidator, zapLog *zap.Logger) func(http.Handler) http.Handler {
-	if zapLog == nil {
-		zapLog = zap.NewNop()
-	}
-
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()

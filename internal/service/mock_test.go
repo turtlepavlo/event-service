@@ -50,6 +50,11 @@ func (m *MockEventRepo) ConfirmTicketPayment(ctx context.Context, ticketID int64
 	return args.Error(0)
 }
 
+func (m *MockEventRepo) TransferTicket(ctx context.Context, in domain.TicketTransfer) error {
+	args := m.Called(ctx, in)
+	return args.Error(0)
+}
+
 func TestEventService_CreateEventWithTickets(t *testing.T) {
 	now := time.Now()
 
@@ -82,7 +87,7 @@ func TestEventService_CreateEventWithTickets(t *testing.T) {
 	}{
 		{
 			name:    "success basic (event + tickets)",
-			actor:   domain.Performer{ID: 1, Role: "performer"},
+			actor:   domain.Performer{ID: 1, Role: "PERFORMER"},
 			event:   &domain.Event{VenueID: 20, Name: "Rock Fest", StartDate: now.Add(24 * time.Hour)},
 			sectors: makeSectors(),
 			mockSetup: func(m *MockEventRepo) {
@@ -129,7 +134,7 @@ func TestEventService_CreateEventWithTickets(t *testing.T) {
 		},
 		{
 			name:    "nil event",
-			actor:   domain.Performer{ID: 4, Role: "performer"},
+			actor:   domain.Performer{ID: 4, Role: "PERFORMER"},
 			event:   nil,
 			sectors: makeSectors(),
 			mockSetup: func(m *MockEventRepo) {
@@ -138,7 +143,7 @@ func TestEventService_CreateEventWithTickets(t *testing.T) {
 		},
 		{
 			name:    "past date",
-			actor:   domain.Performer{ID: 5, Role: "performer"},
+			actor:   domain.Performer{ID: 5, Role: "PERFORMER"},
 			event:   &domain.Event{VenueID: 20, Name: "Retro Party", StartDate: now.Add(-48 * time.Hour)},
 			sectors: makeSectors(),
 			mockSetup: func(m *MockEventRepo) {
@@ -147,7 +152,7 @@ func TestEventService_CreateEventWithTickets(t *testing.T) {
 		},
 		{
 			name:    "repo failure",
-			actor:   domain.Performer{ID: 6, Role: "performer"},
+			actor:   domain.Performer{ID: 6, Role: "PERFORMER"},
 			event:   &domain.Event{VenueID: 20, Name: "Indie Show", StartDate: now.Add(4 * time.Hour)},
 			sectors: makeSectors(),
 			mockSetup: func(m *MockEventRepo) {
@@ -158,7 +163,7 @@ func TestEventService_CreateEventWithTickets(t *testing.T) {
 		},
 		{
 			name:    "repo panic simulated (recover in test)",
-			actor:   domain.Performer{ID: 7, Role: "performer"},
+			actor:   domain.Performer{ID: 7, Role: "PERFORMER"},
 			event:   &domain.Event{VenueID: 20, Name: "Panic Sim", StartDate: now.Add(4 * time.Hour)},
 			sectors: makeSectors(),
 			mockSetup: func(m *MockEventRepo) {
@@ -170,7 +175,7 @@ func TestEventService_CreateEventWithTickets(t *testing.T) {
 		},
 		{
 			name:    "empty sectors (allowed) => repo called with empty tickets slice",
-			actor:   domain.Performer{ID: 8, Role: "performer"},
+			actor:   domain.Performer{ID: 8, Role: "PERFORMER"},
 			event:   &domain.Event{VenueID: 20, Name: "No Sectors", StartDate: now.Add(24 * time.Hour)},
 			sectors: nil,
 			mockSetup: func(m *MockEventRepo) {
@@ -206,7 +211,7 @@ func TestEventService_CreateEventWithTickets(t *testing.T) {
 				assert.NoError(t, err)
 			}
 
-			if tc.actor.Role != "performer" || tc.event == nil || (tc.event != nil && tc.event.StartDate.Before(time.Now())) {
+			if tc.actor.Role != "PERFORMER" || tc.event == nil || (tc.event != nil && tc.event.StartDate.Before(time.Now())) {
 				repo.AssertNotCalled(t, "CreateEventWithTickets", mock.Anything, mock.Anything, mock.Anything)
 			}
 
@@ -228,7 +233,7 @@ func TestEventService_UpdateEvent(t *testing.T) {
 	tests := []tc{
 		{
 			name:  "success update basic",
-			actor: domain.Performer{ID: 10, Role: "performer"},
+			actor: domain.Performer{ID: 10, Role: "PERFORMER"},
 			event: &domain.Event{ID: 55, Name: "Charity Event"},
 			mockSetup: func(m *MockEventRepo) {
 				m.On("GetEventPerformerID", mock.Anything, int64(55)).Return(int64(10), nil).Once()
@@ -238,7 +243,7 @@ func TestEventService_UpdateEvent(t *testing.T) {
 		},
 		{
 			name:  "success update with empty name (service does not validate fields here)",
-			actor: domain.Performer{ID: 10, Role: "performer"},
+			actor: domain.Performer{ID: 10, Role: "PERFORMER"},
 			event: &domain.Event{ID: 56, Name: ""},
 			mockSetup: func(m *MockEventRepo) {
 				m.On("GetEventPerformerID", mock.Anything, int64(56)).Return(int64(10), nil).Once()
@@ -353,6 +358,82 @@ func TestEventService_UpdateEvent(t *testing.T) {
 
 			if tc.assertion != nil {
 				tc.assertion(t, repo)
+			}
+
+			repo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestEventService_TransferTicket_Table(t *testing.T) {
+	tests := []struct {
+		name      string
+		in        domain.TicketTransfer
+		mockSetup func(m *MockEventRepo)
+		wantErr   bool
+	}{
+		{
+			name: "invalid input -> skip (no repo call, no error)",
+			in:   domain.TicketTransfer{TicketID: 0, FromUserID: 1, ToUserID: 2},
+			mockSetup: func(m *MockEventRepo) {
+			},
+			wantErr: false,
+		},
+		{
+			name: "same user -> skip (no repo call, no error)",
+			in:   domain.TicketTransfer{TicketID: 10, FromUserID: 5, ToUserID: 5},
+			mockSetup: func(m *MockEventRepo) {
+			},
+			wantErr: false,
+		},
+		{
+			name: "repo error -> returns error",
+			in:   domain.TicketTransfer{TicketID: 11, FromUserID: 1, ToUserID: 2},
+			mockSetup: func(m *MockEventRepo) {
+				m.On(
+					"TransferTicket",
+					mock.Anything,
+					mock.MatchedBy(func(x domain.TicketTransfer) bool {
+						return x.TicketID == 11 && x.FromUserID == 1 && x.ToUserID == 2
+					}),
+				).Return(errors.New("db down")).Once()
+			},
+			wantErr: true,
+		},
+		{
+			name: "ok -> repo called, no error",
+			in:   domain.TicketTransfer{TicketID: 12, FromUserID: 7, ToUserID: 8},
+			mockSetup: func(m *MockEventRepo) {
+				m.On(
+					"TransferTicket",
+					mock.Anything,
+					mock.MatchedBy(func(x domain.TicketTransfer) bool {
+						return x.TicketID == 12 && x.FromUserID == 7 && x.ToUserID == 8
+					}),
+				).Return(nil).Once()
+			},
+			wantErr: false,
+		},
+	}
+
+	for _, tc := range tests {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			repo := new(MockEventRepo)
+			tc.mockSetup(repo)
+
+			srv := NewEventService(repo, zap.NewNop())
+
+			err := srv.TransferTicket(context.Background(), tc.in)
+
+			if tc.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+
+			if tc.in.TicketID <= 0 || tc.in.FromUserID <= 0 || tc.in.ToUserID <= 0 || tc.in.FromUserID == tc.in.ToUserID {
+				repo.AssertNotCalled(t, "TransferTicket", mock.Anything, mock.Anything)
 			}
 
 			repo.AssertExpectations(t)

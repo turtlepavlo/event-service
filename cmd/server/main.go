@@ -17,7 +17,8 @@ import (
 	"github.com/turtlepavlo/event-service/internal/service"
 	"github.com/turtlepavlo/event-service/internal/storage"
 	"github.com/turtlepavlo/event-service/internal/storage/database"
-	"github.com/turtlepavlo/event-service/internal/transport/consumer"
+	payment "github.com/turtlepavlo/event-service/internal/transport/consumer/payment"
+	"github.com/turtlepavlo/event-service/internal/transport/consumer/transfer"
 	"github.com/turtlepavlo/event-service/internal/transport/http/handler"
 	"github.com/turtlepavlo/sso/pkg/logger"
 	"github.com/turtlepavlo/sso/pkg/telemetry"
@@ -38,13 +39,11 @@ func main() {
 	cfg, err := Load(ctx)
 	if err != nil {
 		log.Fatalf("config load failed: %v", err)
-		return
 	}
 
 	zapLogger, shutdownLogger, err := logger.New(cfg.Logger)
 	if err != nil {
 		log.Fatalf("logger init failed: %v", err)
-		return
 	}
 
 	defer stopNotification()
@@ -59,7 +58,6 @@ func main() {
 	shutdownTracing, err := telemetry.InitTracing(ctx, cfg.Telemetry)
 	if err != nil {
 		zapLogger.Fatal("tracing init failed", zap.Error(err))
-		return
 	}
 	defer func() {
 		shutdownTracingContext, cancelTracing := context.WithTimeout(context.Background(), 5*time.Second)
@@ -72,7 +70,6 @@ func main() {
 	db, err := database.New(ctx, cfg.DB, zapLogger)
 	if err != nil {
 		zapLogger.Fatal("database connection failed", zap.Error(err))
-		return
 	}
 	defer func() {
 		if closeError := db.Close(); closeError != nil {
@@ -95,15 +92,29 @@ func main() {
 		zapLogger,
 	)
 
-	kafkaBrokerAddr := fmt.Sprintf("%s:%d", cfg.Consumer.Host, cfg.Consumer.Port)
+	paymentKafkaBrokerAddr := fmt.Sprintf("%s:%d", cfg.PaymentConsumer.Host, cfg.PaymentConsumer.Port)
 
-	paymentConsumer := consumer.NewConsumer(
-		[]string{kafkaBrokerAddr},
-		cfg.Consumer,
+	paymentConsumer := payment.NewConsumer(
+		[]string{paymentKafkaBrokerAddr},
+		cfg.PaymentConsumer,
 		zapLogger,
 		eventService,
 	)
 
+	transferKafkaBrokerAddr := fmt.Sprintf("%s:%d", cfg.TransferConsumer.Host, cfg.TransferConsumer.Port)
+
+	transferConsumer := transfer.NewConsumer(
+		[]string{transferKafkaBrokerAddr},
+		cfg.TransferConsumer,
+		zapLogger,
+		eventService,
+	)
+	go transferConsumer.Start(ctx)
+	defer func() {
+		if err := transferConsumer.Close(); err != nil {
+			zapLogger.Error("kafka consumer close failed", zap.Error(err))
+		}
+	}()
 	go paymentConsumer.Start(ctx)
 
 	defer func() {

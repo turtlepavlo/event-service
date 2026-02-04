@@ -1,8 +1,8 @@
-package consumer
+package payment
 
 import "time"
 
-type PaymentConfirmedEvent struct {
+type ConfirmedEvent struct {
 	OrderID    string    `json:"order_id"`
 	Amount     int64     `json:"amount"`
 	Currency   string    `json:"currency"`

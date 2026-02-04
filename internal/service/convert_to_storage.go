@@ -34,7 +34,7 @@ func (c converte) toRepoTickets(venueID int64, sectors []domain.TicketSector) []
 			VenueID:    venueID,
 			SectorName: s.Name,
 			Price:      s.Price,
-			Status:     "created",
+			Status:     StatusCreated,
 			UserID:     0,
 		}
 		rows := int(s.RowsCount)
