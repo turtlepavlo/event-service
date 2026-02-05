@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS tickets (
     row_number INT NOT NULL,
     seat_number INT NOT NULL,
     price BIGINT NOT NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'created',
+    status VARCHAR(50) NOT NULL DEFAULT 'CREATED',
     user_id BIGINT DEFAULT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );

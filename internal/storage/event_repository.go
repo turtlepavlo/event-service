@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/turtlepavlo/event-service/internal/domain"
 	"github.com/turtlepavlo/event-service/internal/lib/telemetry"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -12,6 +13,8 @@ import (
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
+
+const StatusCreated = "CREATED"
 
 type Repository struct {
 	db  *gorm.DB
@@ -27,7 +30,7 @@ func NewRepository(db *gorm.DB, log *zap.Logger) *Repository {
 
 func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events, tickets []Tickets) (int64, error) {
 	const op = "Repository.CreateEventWithTickets"
-	tracer := otel.Tracer("event-service/internal/repository")
+	tracer := otel.Tracer("internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -81,7 +84,7 @@ func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events
 
 func (repo *Repository) UpdateEvent(ctx context.Context, event Events) error {
 	const op = "Repository.UpdateEvent"
-	tracer := otel.Tracer("event-service/internal/repository")
+	tracer := otel.Tracer("internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -114,7 +117,7 @@ func (r *Repository) ConfirmTicketPayment(ctx context.Context, ticketID int64) e
 
 	result := r.db.WithContext(ctx).
 		Model(&Tickets{}).
-		Where("id = ? AND status = ?", ticketID, "created").
+		Where("id = ? AND status = ?", ticketID, StatusCreated).
 		Update("status", "sold")
 
 	if result.Error != nil {
@@ -133,7 +136,7 @@ func (r *Repository) ConfirmTicketPayment(ctx context.Context, ticketID int64) e
 
 func (repo *Repository) GetEventPerformerID(ctx context.Context, eventID int64) (int64, error) {
 	const op = "Repository.GetEventPerformerID"
-	tracer := otel.Tracer("event-service/internal/repository")
+	tracer := otel.Tracer("internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
@@ -173,4 +176,120 @@ func (repo *Repository) GetEventPerformerID(ctx context.Context, eventID int64) 
 	log.Debug("event performer id fetched", zap.Int64("performer_id", rrow.PerformerID))
 
 	return rrow.PerformerID, nil
+}
+
+func (repo *Repository) TransferTicket(ctx context.Context, in domain.TicketTransfer) error {
+	const op = "Repository.TransferTicket"
+	tracer := otel.Tracer("internal/repository")
+
+	ctx, span := tracer.Start(ctx, op,
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "UPDATE"),
+			attribute.Int64("ticket_id", in.TicketID),
+			attribute.Int64("from_user_id", in.FromUserID),
+			attribute.Int64("to_user_id", in.ToUserID),
+		),
+	)
+	defer span.End()
+
+	log := telemetry.WithTrace(ctx, repo.log).With(
+		zap.String("op", op),
+		zap.Int64("ticket_id", in.TicketID),
+		zap.Int64("from_user_id", in.FromUserID),
+		zap.Int64("to_user_id", in.ToUserID),
+	)
+
+	result := repo.db.WithContext(ctx).
+		Model(&Tickets{}).
+		Where("id = ? AND user_id = ?", in.TicketID, in.FromUserID).
+		Update("user_id", in.ToUserID)
+	if result.Error != nil {
+		span.RecordError(result.Error)
+		span.SetStatus(codes.Error, "update failed")
+		log.Error("failed to transfer ticket owner", zap.Error(result.Error))
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		log.Warn("no rows updated: ticket not found or owner mismatch (skip)")
+		span.SetStatus(codes.Ok, "skipped: no rows affected")
+		span.SetAttributes(
+			attribute.Bool("skipped", true),
+			attribute.String("skip_reason", "no_rows_affected"),
+		)
+		return nil
+	}
+
+	log.Info("ticket owner transferred")
+	span.SetAttributes(attribute.Int64("db.rows_affected", result.RowsAffected))
+
+	return nil
+}
+
+func (r *Repository) ConfirmTicketRefund(ctx context.Context, ticketID int64) error {
+	const op = "storage.postgres.ConfirmTicketRefund"
+	tracer := otel.Tracer("internal/repository")
+
+	ctx, span := tracer.Start(ctx, op,
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "UPDATE"),
+			attribute.Int64("ticket_id", ticketID),
+		),
+	)
+	defer span.End()
+
+	log := telemetry.WithTrace(ctx, r.log).With(
+		zap.String("op", op),
+		zap.Int64("ticket_id", ticketID),
+	)
+
+	result := r.db.WithContext(ctx).
+		Model(&Tickets{}).
+		Where("id = ? AND (status <> ? OR user_id <> ?)", ticketID, StatusCreated, 0).
+		Updates(map[string]interface{}{
+			"status":  StatusCreated,
+			"user_id": 0,
+		})
+
+	if result.Error != nil {
+		span.RecordError(result.Error)
+		span.SetStatus(codes.Error, "update failed")
+		log.Error("database error during refund reset update", zap.Error(result.Error))
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		var ticket Tickets
+		err := r.db.WithContext(ctx).
+			Select("id", "status", "user_id").
+			First(&ticket, ticketID).Error
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				log.Warn("ticket not found for refund confirmation")
+				span.SetStatus(codes.Error, "ticket not found")
+				return errors.New("ticket not found")
+			}
+
+			log.Error("failed to verify ticket state after no rows affected", zap.Error(err))
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "verification failed")
+			return err
+		}
+
+		if ticket.Status == StatusCreated && ticket.UserID == 0 {
+			log.Debug("ticket already reset (idempotent refund confirmation)")
+			span.SetStatus(codes.Ok, "already reset")
+			return nil
+		}
+
+		log.Warn("no rows affected: unexpected ticket state")
+		span.SetStatus(codes.Error, "no rows affected")
+		return errors.New("no rows affected")
+	}
+
+	log.Info("ticket reset after refund", zap.Int64("rows_affected", result.RowsAffected))
+	span.SetAttributes(attribute.Int64("db.rows_affected", result.RowsAffected))
+	return nil
 }

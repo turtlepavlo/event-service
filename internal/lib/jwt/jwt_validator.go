@@ -27,7 +27,6 @@ func NewJWTValidator(secret string, log *zap.Logger) *Validator {
 type Claims struct {
 	UserID int64  `json:"user_id"`
 	Role   string `json:"role"`
-	Email  string `json:"email"`
 	jwt.RegisteredClaims
 }
 

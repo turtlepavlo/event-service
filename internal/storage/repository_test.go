@@ -339,3 +339,110 @@ func TestRepository_ConfirmTicketPayment(t *testing.T) {
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+func TestRepository_ConfirmTicketRefund(t *testing.T) {
+	t.Run("success -> reset status CREATED and user_id=0", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(2001)
+
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+
+		err := repo.ConfirmTicketRefund(ctx, ticketID)
+		require.NoError(t, err)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("idempotent -> update affects 0 rows, ticket already reset => ok", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(2002)
+
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)+`.*`+regexp.QuoteMeta(`FROM "tickets"`)+`.*`).
+			WithArgs(ticketID, sqlmock.AnyArg()).
+			WillReturnRows(
+				sqlmock.NewRows([]string{"id", "status", "user_id"}).
+					AddRow(ticketID, StatusCreated, int64(0)),
+			)
+
+		err := repo.ConfirmTicketRefund(ctx, ticketID)
+		require.NoError(t, err)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("not found -> update affects 0 rows, select returns empty => error", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(2003)
+
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)+`.*`+regexp.QuoteMeta(`FROM "tickets"`)+`.*`).
+			WithArgs(ticketID, sqlmock.AnyArg()).
+			WillReturnRows(sqlmock.NewRows([]string{"id", "status", "user_id"}))
+
+		err := repo.ConfirmTicketRefund(ctx, ticketID)
+		require.Error(t, err)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("db error on update -> rollback", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(2004)
+
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WillReturnError(errors.New("db down"))
+		mock.ExpectRollback()
+
+		err := repo.ConfirmTicketRefund(ctx, ticketID)
+		require.Error(t, err)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("db error on select after 0 rows -> returns error", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		ticketID := int64(2005)
+
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)+`.*`+regexp.QuoteMeta(`FROM "tickets"`)+`.*`).
+			WithArgs(ticketID, sqlmock.AnyArg()).
+			WillReturnError(errors.New("select failed"))
+
+		err := repo.ConfirmTicketRefund(ctx, ticketID)
+		require.Error(t, err)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}

@@ -1,6 +1,8 @@
-package consumer
+package payment
 
 import (
+	"context"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 )
 
@@ -13,11 +15,11 @@ type Config struct {
 	MaxBytes int    `envconfig:"KAFKA_MAX_BYTES" default:"10485760"`
 }
 
-func (c Config) Validate() error {
-	return validation.ValidateStruct(&c,
-		validation.Field(&c.Host, validation.Required),
-		validation.Field(&c.Port, validation.Required),
-		validation.Field(&c.Topic, validation.Required),
-		validation.Field(&c.GroupID, validation.Required),
+func (cfg Config) ValidateWithContext(ctx context.Context) error {
+	return validation.ValidateStructWithContext(ctx, &cfg,
+		validation.Field(&cfg.Host, validation.Required),
+		validation.Field(&cfg.Port, validation.Required),
+		validation.Field(&cfg.Topic, validation.Required),
+		validation.Field(&cfg.GroupID, validation.Required),
 	)
 }

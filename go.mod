@@ -1,6 +1,6 @@
 module github.com/turtlepavlo/event-service
 
-go 1.24.11
+go 1.24.12
 
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
