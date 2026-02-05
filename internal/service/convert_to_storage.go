@@ -49,6 +49,63 @@ func (c converte) toRepoTickets(venueID int64, sectors []domain.TicketSector) []
 			}
 		}
 	}
-
 	return tickets
+}
+
+func (c converte) ToStorageEvent(d *domain.Event) storage.Events {
+	return storage.Events{
+		ID:            d.ID,
+		PerformerID:   d.PerformerID,
+		VenueID:       d.VenueID,
+		Name:          d.Name,
+		DateStart:     d.StartDate,
+		PostDate:      d.PostDate,
+		SaleStartDate: d.SaleStartDate,
+		MaxPriceCof:   d.MaxPriceCof,
+		MinPriceCof:   d.MinPriceCof,
+	}
+}
+
+func (c converte) ToStoragePromoCodes(domains []domain.PromoCode) []storage.PromoCodes {
+	if len(domains) == 0 {
+		return nil
+	}
+	res := make([]storage.PromoCodes, len(domains))
+	for i := range domains {
+		res[i] = storage.PromoCodes{
+			ID:             domains[i].ID,
+			EventID:        domains[i].EventID,
+			Code:           domains[i].Code,
+			Type:           domains[i].Type,
+			Value:          domains[i].Value,
+			SectorName:     domains[i].Sector,
+			ValidFrom:      domains[i].ValidFrom,
+			ValidUntil:     domains[i].ValidUntil,
+			BundleBuyCount: domains[i].BundleBuyCount,
+			BundleGetCount: domains[i].BundleGetCount,
+		}
+	}
+	return res
+}
+
+func (c converte) ToDomainPromoCodes(st []storage.PromoCodes) []domain.PromoCode {
+	if len(st) == 0 {
+		return []domain.PromoCode{}
+	}
+	res := make([]domain.PromoCode, len(st))
+	for i := range st {
+		res[i] = domain.PromoCode{
+			ID:             st[i].ID,
+			EventID:        st[i].EventID,
+			Code:           st[i].Code,
+			Type:           st[i].Type,
+			Value:          st[i].Value,
+			Sector:         st[i].SectorName,
+			ValidFrom:      st[i].ValidFrom,
+			ValidUntil:     st[i].ValidUntil,
+			BundleBuyCount: st[i].BundleBuyCount,
+			BundleGetCount: st[i].BundleGetCount,
+		}
+	}
+	return res
 }

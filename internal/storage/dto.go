@@ -31,3 +31,16 @@ type Tickets struct {
 type row struct {
 	PerformerID int64 `gorm:"column:performer_id"`
 }
+
+type PromoCodes struct {
+	ID             int64     `gorm:"primaryKey;column:id;autoIncrement"`
+	EventID        int64     `gorm:"column:event_id;not null"`
+	Code           string    `gorm:"column:code;not null"`
+	Type           string    `gorm:"column:type;not null"`
+	Value          float64   `gorm:"column:value;not null"`
+	SectorName     string    `gorm:"column:sector_name"`
+	ValidFrom      time.Time `gorm:"column:valid_from"`
+	ValidUntil     time.Time `gorm:"column:valid_until"`
+	BundleBuyCount int64     `gorm:"column:bundle_buy_count"`
+	BundleGetCount int64     `gorm:"column:bundle_get_count"`
+}

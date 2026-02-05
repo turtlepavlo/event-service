@@ -126,7 +126,8 @@ func main() {
 	eventHandler := handler.New(
 		eventService,
 		zapLogger,
-		handler.NewConverter(),
+		handler.NewRequestConverter(),
+		handler.NewResponseConverter(),
 	)
 
 	router := handler.NewRouter(

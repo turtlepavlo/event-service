@@ -26,6 +26,19 @@ CREATE TABLE IF NOT EXISTS tickets (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS promo_codes (
+    id BIGSERIAL PRIMARY KEY,
+    event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    code VARCHAR(100) NOT NULL,
+    type VARCHAR(50) NOT NULL,
+    value DOUBLE PRECISION NOT NULL,
+    sector_name VARCHAR(100),
+    valid_from TIMESTAMPTZ,
+    valid_until TIMESTAMPTZ,
+    bundle_buy_count BIGINT,
+    bundle_get_count BIGINT
+);
+
 CREATE INDEX IF NOT EXISTS idx_tickets_event_status ON tickets(event_id, status);
 
 COMMIT;

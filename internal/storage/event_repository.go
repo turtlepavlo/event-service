@@ -28,16 +28,17 @@ func NewRepository(db *gorm.DB, log *zap.Logger) *Repository {
 	}
 }
 
-func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events, tickets []Tickets) (int64, error) {
-	const op = "Repository.CreateEventWithTickets"
+func (repo *Repository) CreateEvent(ctx context.Context, event Events, tickets []Tickets, promos []PromoCodes) (int64, error) {
+	const op = "Repository.CreateEventWithTicketsAndPromos"
 	tracer := otel.Tracer("internal/repository")
 
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
-			attribute.String("db.operation", "TX_INSERT_EVENT_AND_TICKETS"),
+			attribute.String("db.operation", "TX_INSERT_FULL_EVENT"),
 			attribute.String("event_name", event.Name),
 			attribute.Int("tickets_count", len(tickets)),
+			attribute.Int("promos_count", len(promos)),
 		),
 	)
 	defer span.End()
@@ -49,7 +50,6 @@ func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events
 			return err
 		}
 		eventID = event.ID
-
 		for i := range tickets {
 			tickets[i].EventID = eventID
 			if tickets[i].VenueID == 0 {
@@ -57,8 +57,18 @@ func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events
 			}
 		}
 
-		if err := tx.WithContext(ctx).CreateInBatches(&tickets, 1000).Error; err != nil {
-			return err
+		if len(tickets) > 0 {
+			if err := tx.WithContext(ctx).CreateInBatches(&tickets, 1000).Error; err != nil {
+				return err
+			}
+		}
+		if len(promos) > 0 {
+			for i := range promos {
+				promos[i].EventID = eventID
+			}
+			if err := tx.WithContext(ctx).CreateInBatches(&promos, 100).Error; err != nil {
+				return err
+			}
 		}
 
 		return nil
@@ -66,7 +76,7 @@ func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "transaction failed")
-		telemetry.WithTrace(ctx, repo.log).Error("failed to create event with tickets",
+		telemetry.WithTrace(ctx, repo.log).Error("failed to create event with tickets and promos",
 			zap.String("event_name", event.Name),
 			zap.Error(err),
 		)
@@ -74,9 +84,10 @@ func (repo *Repository) CreateEventWithTickets(ctx context.Context, event Events
 	}
 
 	span.SetAttributes(attribute.Int64("event_id", eventID))
-	telemetry.WithTrace(ctx, repo.log).Info("event with tickets created successfully",
+	telemetry.WithTrace(ctx, repo.log).Info("event created successfully",
 		zap.Int64("event_id", eventID),
 		zap.Int("tickets_count", len(tickets)),
+		zap.Int("promos_count", len(promos)),
 	)
 
 	return eventID, nil
@@ -292,4 +303,81 @@ func (r *Repository) ConfirmTicketRefund(ctx context.Context, ticketID int64) er
 	log.Info("ticket reset after refund", zap.Int64("rows_affected", result.RowsAffected))
 	span.SetAttributes(attribute.Int64("db.rows_affected", result.RowsAffected))
 	return nil
+}
+
+func (repo *Repository) AddPromoCodes(ctx context.Context, promos []PromoCodes) ([]int64, error) {
+	const op = "Repository.AddPromoCodes"
+	tracer := otel.Tracer("internal/repository")
+
+	ctx, span := tracer.Start(ctx, op,
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "INSERT_BATCH"),
+			attribute.Int("count", len(promos)),
+		),
+	)
+	defer span.End()
+
+	if len(promos) == 0 {
+		return nil, nil
+	}
+
+	if err := repo.db.WithContext(ctx).CreateInBatches(&promos, 100).Error; err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "insert failed")
+		telemetry.WithTrace(ctx, repo.log).Error("failed to add promo codes", zap.Error(err))
+		return nil, err
+	}
+
+	ids := make([]int64, len(promos))
+	for i := range promos {
+		ids[i] = promos[i].ID
+	}
+
+	telemetry.WithTrace(ctx, repo.log).Info("promo codes added successfully", zap.Int("count", len(ids)))
+	return ids, nil
+}
+
+func (repo *Repository) GetPromoCodes(ctx context.Context, filter domain.PromoFilter) ([]PromoCodes, int64, error) {
+	const op = "Repository.GetPromoCodes"
+	tracer := otel.Tracer("internal/repository")
+
+	ctx, span := tracer.Start(ctx, op,
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "SELECT"),
+			attribute.Int64("filter_event_id", filter.EventID),
+		),
+	)
+	defer span.End()
+
+	var promos []PromoCodes
+	var total int64
+
+	query := repo.db.WithContext(ctx).Model(&PromoCodes{})
+
+	if filter.EventID != 0 {
+		query = query.Where("event_id = ?", filter.EventID)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "count failed")
+		return nil, 0, err
+	}
+
+	err := query.
+		Limit(int(filter.Limit)).
+		Offset(int(filter.Offset)).
+		Order("id DESC").
+		Find(&promos).Error
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "select failed")
+		telemetry.WithTrace(ctx, repo.log).Error("failed to get promo codes", zap.Error(err))
+		return nil, 0, err
+	}
+
+	span.SetAttributes(attribute.Int("result_count", len(promos)))
+	return promos, total, nil
 }

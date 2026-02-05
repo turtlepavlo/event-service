@@ -14,14 +14,13 @@ import (
 
 // CreateEvent godoc
 // @Summary      Create a new event with tickets
-// @Description  Creates an event and generates tickets for it using "constructor" in the same operation.
+// @Description  Creates an event and generates tickets for it using "constructor" and adds promo codes.
 // @Tags         events
 // @Accept       json
 // @Produce      json
-// @Param        event body handler.CreateEventRequest true "Event creation data with ticket constructor"
+// @Param        event body handler.CreateEventRequest true "Event creation data"
 // @Success      201 {object} handler.CreateEventResponse
 // @Failure      400 {string} string "Bad Request"
-// @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"
 // @Router       /events [post]
 // @Security     ApiKeyAuth
@@ -39,7 +38,7 @@ func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request CreateEventRequest
+	var request CreateEventReq
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "decode failed")
@@ -48,10 +47,10 @@ func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	event := h.conv.ToDomainCreateEvent(request)
-	sectors := h.conv.ToDomainTicketSectors(request.Constructor)
-
-	eventID, err := h.srv.CreateEventWithTickets(ctx, actor, event, sectors)
+	event := h.reqConv.ToDomainCreateEvent(request)
+	sectors := h.reqConv.ToDomainTicketSectors(request.Constructor)
+	promoCodes := h.reqConv.ToDomainPromoCodes(request.PromoCodes, 0)
+	eventID, err := h.srv.CreateEvent(ctx, actor, event, sectors, promoCodes)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "service create failed")
@@ -62,8 +61,7 @@ func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-
-	if err := json.NewEncoder(w).Encode(CreateEventResponse{EventID: eventID}); err != nil {
+	if err := json.NewEncoder(w).Encode(CreateEventResp{EventID: eventID}); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "encode failed")
 		log.Error("encode create event response failed", zap.Error(err))
