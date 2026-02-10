@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.6
 
-FROM golang:1.24.12-alpine AS builder 
+FROM golang:1.24.13-alpine AS builder 
 
 RUN apk add --no-cache git openssh-client ca-certificates
 
