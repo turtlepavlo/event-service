@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 
-	"github.com/turtlepavlo/event-service/internal/domain"
 	"github.com/turtlepavlo/event-service/internal/storage"
 	"go.uber.org/zap"
 )
@@ -11,19 +10,20 @@ import (
 const (
 	StatusCreated = "CREATED"
 	Performer     = "PERFORMER"
+	Admin         = "ADMIN"
 )
 
 type EventStore interface {
-	CreateEvent(ctx context.Context, event storage.Events, tickets []storage.Tickets, promos []storage.PromoCodes) (int64, error)
+	CreateEvent(ctx context.Context, event storage.Events, tickets []storage.Tickets, promos storage.PromoSet) (int64, error)
 	UpdateEvent(ctx context.Context, event storage.Events) error
 	GetEventPerformerID(ctx context.Context, eventID int64) (int64, error)
 
 	ConfirmTicketPayment(ctx context.Context, ticketID int64) error
-	TransferTicket(ctx context.Context, transfer domain.TicketTransfer) error
+	TransferTicket(ctx context.Context, transfer storage.TicketTransfer) error
 	ConfirmTicketRefund(ctx context.Context, ticketID int64) error
 
-	AddPromoCodes(ctx context.Context, promos []storage.PromoCodes) ([]int64, error)
-	GetPromoCodes(ctx context.Context, filter domain.PromoFilter) ([]storage.PromoCodes, int64, error)
+	AddPromos(ctx context.Context, promos storage.PromoSet) (storage.PromoIDs, error)
+	GetPromos(ctx context.Context, filter storage.PromoFilter) (storage.PromoSet, int64, error)
 }
 type EventService struct {
 	repo EventStore

@@ -1,25 +1,76 @@
 basePath: /api/v1
 definitions:
-  internal_transport_http_handler.CreateEventRequest:
+  internal_transport_http_handler.AddPromoReq:
     properties:
-      date_post:
-        example: "2026-09-01T10:00:00Z"
-        format: date-time
+      bundles:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Bundle'
+        type: array
+      early:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Early'
+        type: array
+      event_id:
+        example: 5501
+        type: integer
+      promos:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Promo'
+        type: array
+    type: object
+  internal_transport_http_handler.AddPromoResp:
+    properties:
+      bundle_ids:
+        example:
+        - 7
+        items:
+          type: integer
+        type: array
+      early_ids:
+        example:
+        - 12
+        items:
+          type: integer
+        type: array
+      promo_ids:
+        example:
+        - 88
+        items:
+          type: integer
+        type: array
+    type: object
+  internal_transport_http_handler.Bundle:
+    properties:
+      buy_count:
+        example: 2
+        type: integer
+      code:
+        example: B2G1
         type: string
-      date_sale_start:
-        example: "2026-09-05T09:00:00Z"
-        format: date-time
+      get_count:
+        example: 1
+        type: integer
+      sector:
+        example: VIP
         type: string
+    type: object
+  internal_transport_http_handler.CreateEventReq:
+    properties:
+      bundles:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Bundle'
+        type: array
+      constructor:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.TicketConstructor'
+        type: array
       date_start:
         example: "2026-10-05T19:30:00Z"
-        format: date-time
         type: string
-      info_body:
-        example: Doors open at 18:00.
-        type: string
-      info_header:
-        example: Important Info
-        type: string
+      early:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Early'
+        type: array
       max_price_cof:
         example: 2.5
         type: number
@@ -29,56 +80,112 @@ definitions:
       name:
         example: Grand Rock Concert
         type: string
-      performer_id:
-        example: 105
-        type: integer
+      post_date:
+        example: "2026-09-01T10:00:00Z"
+        type: string
+      promos:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Promo'
+        type: array
+      sale_start_date:
+        example: "2026-09-05T09:00:00Z"
+        type: string
       venue_id:
         example: 33
         type: integer
     type: object
-  internal_transport_http_handler.CreateEventResponse:
+  internal_transport_http_handler.CreateEventResp:
     properties:
       event_id:
         example: 5501
         type: integer
     type: object
-  internal_transport_http_handler.CreateTicketConfigsRequest:
+  internal_transport_http_handler.Early:
     properties:
-      configs:
-        items:
-          $ref: '#/definitions/internal_transport_http_handler.TicketConfig'
-        type: array
+      code:
+        example: EARLYBIRD
+        type: string
+      sector:
+        example: VIP
+        type: string
+      type:
+        example: percent
+        type: string
+      valid_until:
+        example: "2026-09-10T09:00:00Z"
+        type: string
+      value:
+        example: 15
+        type: number
+    type: object
+  internal_transport_http_handler.MyPromosReq:
+    properties:
       event_id:
+        example: 5501
+        type: integer
+      limit:
+        example: 10
+        type: integer
+      offset:
+        example: 0
         type: integer
     type: object
-  internal_transport_http_handler.TicketConfig:
+  internal_transport_http_handler.MyPromosRes:
+    properties:
+      bundles:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Bundle'
+        type: array
+      early:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Early'
+        type: array
+      promos:
+        items:
+          $ref: '#/definitions/internal_transport_http_handler.Promo'
+        type: array
+    type: object
+  internal_transport_http_handler.Promo:
+    properties:
+      code:
+        example: PROMO10
+        type: string
+      sector:
+        example: VIP
+        type: string
+      type:
+        example: percent
+        type: string
+      value:
+        example: 10
+        type: number
+    type: object
+  internal_transport_http_handler.TicketConstructor:
     properties:
       name:
+        example: VIP
         type: string
       price:
+        example: 5000
         type: integer
       rows_count:
+        example: 3
         type: integer
       seats_per_row:
+        example: 12
         type: integer
       type:
+        example: vip
         type: string
     type: object
-  internal_transport_http_handler.UpdateEventRequest:
+  internal_transport_http_handler.UpdateEventReq:
     properties:
       date_start:
         example: "2026-10-06T19:30:00Z"
-        format: date-time
         type: string
       event_id:
         example: 5501
         type: integer
-      info_body:
-        example: New start time.
-        type: string
-      info_header:
-        example: Updated Info
-        type: string
       max_price_cof:
         example: 3
         type: number
@@ -100,31 +207,33 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new event record and initiates CDC via Postgres for downstream
-        processing.
+      description: Creates an event and generates tickets for it using "constructor"
+        and adds promos.
       parameters:
       - description: Event creation data
         in: body
         name: event
         required: true
         schema:
-          $ref: '#/definitions/internal_transport_http_handler.CreateEventRequest'
+          $ref: '#/definitions/internal_transport_http_handler.CreateEventReq'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/internal_transport_http_handler.CreateEventResponse'
-        "401":
-          description: Unauthorized
+            $ref: '#/definitions/internal_transport_http_handler.CreateEventResp'
+        "400":
+          description: Bad Request
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
       security:
       - ApiKeyAuth: []
-      summary: Create a new event
+      summary: Create a new event with tickets
       tags:
       - events
     put:
@@ -138,7 +247,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/internal_transport_http_handler.UpdateEventRequest'
+          $ref: '#/definitions/internal_transport_http_handler.UpdateEventReq'
       produces:
       - application/json
       responses:
@@ -157,24 +266,25 @@ paths:
       summary: Update event details
       tags:
       - events
-  /events/tickets:
+  /promos:
     post:
       consumes:
       - application/json
-      description: Creates sectors for an event. After creation, Debezium streams
-        an event to Kafka for automatic ticket generation.
+      description: Adds promos, early promos, and bundle promos linked to an event.
       parameters:
-      - description: Sectors configuration data
+      - description: Promos data
         in: body
         name: request
         required: true
         schema:
-          $ref: '#/definitions/internal_transport_http_handler.CreateTicketConfigsRequest'
+          $ref: '#/definitions/internal_transport_http_handler.AddPromoReq'
       produces:
       - application/json
       responses:
         "201":
           description: Created
+          schema:
+            $ref: '#/definitions/internal_transport_http_handler.AddPromoResp'
         "400":
           description: Bad Request
           schema:
@@ -189,9 +299,45 @@ paths:
             type: string
       security:
       - ApiKeyAuth: []
-      summary: Add ticket configurations (sectors)
+      summary: Add promos to an existing event
       tags:
-      - tickets
+      - promos
+  /promos/search:
+    get:
+      consumes:
+      - application/json
+      description: Get list of promos filtered by event_id with pagination.
+      parameters:
+      - description: Filter and Pagination
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.MyPromosReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_transport_http_handler.MyPromosRes'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
+      security:
+      - ApiKeyAuth: []
+      summary: Get promos
+      tags:
+      - promos
 securityDefinitions:
   ApiKeyAuth:
     in: header

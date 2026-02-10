@@ -13,13 +13,12 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector, promoCodes []domain.PromoCode) (int64, error) {
-	tracer := otel.Tracer("event-service/internal/service")
+func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector, promos domain.PromoSet) (int64, error) {
+	tracer := otel.Tracer("/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.CreateEvent")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, srv.log)
-
 	if event == nil {
 		err := errors.New("event is nil")
 		span.RecordError(err)
@@ -31,12 +30,12 @@ func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer
 		return 0, err
 	}
 
-	if actor.Role != Performer {
+	if actor.Role != Performer && actor.Role != Admin {
 		err := errors.New("access denied")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "forbidden")
 
-		log.Warn("access denied: only performers can create events",
+		log.Warn("access denied: only admins or performers can create events",
 			zap.Int64("user_id", actor.ID),
 			zap.String("user_role", actor.Role),
 		)
@@ -55,18 +54,19 @@ func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer
 		return 0, err
 	}
 
+	promoCount := len(promos.Promos) + len(promos.Early) + len(promos.Bundles)
 	event.PerformerID = actor.ID
 	span.SetAttributes(
 		attribute.String("event_name", event.Name),
 		attribute.Int64("performer_id", event.PerformerID),
 		attribute.Int64("venue_id", event.VenueID),
 		attribute.Int("sectors_count", len(sectors)),
-		attribute.Int("promos_count", len(promoCodes)),
+		attribute.Int("promos_count", promoCount),
 	)
 
 	repoEvent := srv.conv.toRepoEventModel(event)
 	repoTickets := srv.conv.toRepoTickets(repoEvent.VenueID, sectors)
-	repoPromos := srv.conv.ToStoragePromoCodes(promoCodes)
+	repoPromos := srv.conv.ToStoragePromoSet(promos)
 	id, err := srv.repo.CreateEvent(ctx, repoEvent, repoTickets, repoPromos)
 	if err != nil {
 		span.RecordError(err)
@@ -83,7 +83,7 @@ func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer
 	log.Info("event created with tickets and promos",
 		zap.Int64("event_id", id),
 		zap.Int("tickets_count", len(repoTickets)),
-		zap.Int("promos_count", len(repoPromos)),
+		zap.Int("promos_count", promoCount),
 	)
 
 	return id, nil

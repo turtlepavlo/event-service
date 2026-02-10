@@ -49,34 +49,69 @@ func (c *RequestConverter) ToDomainTicketSectors(constructor []TicketConstructor
 	return sectors
 }
 
-func (c *RequestConverter) ToDomainPromoCode(dto PromoCode) domain.PromoCode {
-	return domain.PromoCode{
-		Code:           dto.Code,
-		Type:           dto.Type,
-		Value:          dto.Value,
-		Sector:         dto.Sector,
-		ValidFrom:      dto.ValidFrom,
-		ValidUntil:     dto.ValidUntil,
-		BundleBuyCount: dto.BundleBuyCount,
-		BundleGetCount: dto.BundleGetCount,
-	}
-}
-
-func (c *RequestConverter) ToDomainPromoCodes(dtos []PromoCode, eventID int64) []domain.PromoCode {
+func (c *RequestConverter) ToDomainPromos(dtos []Promo, eventID int64) []domain.Promo {
 	if len(dtos) == 0 {
 		return nil
 	}
-	result := make([]domain.PromoCode, 0, len(dtos))
-	for _, dto := range dtos {
-		domainModel := c.ToDomainPromoCode(dto)
-		domainModel.EventID = eventID
-		result = append(result, domainModel)
+	result := make([]domain.Promo, len(dtos))
+	for i := range dtos {
+		result[i] = domain.Promo{
+			EventID: eventID,
+			Code:    dtos[i].Code,
+			Type:    dtos[i].Type,
+			Value:   dtos[i].Value,
+			Sector:  dtos[i].Sector,
+		}
 	}
 
 	return result
 }
 
-func (c *RequestConverter) ToDomainPromoFilter(req MyPromoCodesReq) domain.PromoFilter {
+func (c *RequestConverter) ToDomainEarlyList(dtos []Early, eventID int64) []domain.Early {
+	if len(dtos) == 0 {
+		return nil
+	}
+	result := make([]domain.Early, len(dtos))
+	for i := range dtos {
+		result[i] = domain.Early{
+			EventID:    eventID,
+			Code:       dtos[i].Code,
+			Type:       dtos[i].Type,
+			Value:      dtos[i].Value,
+			Sector:     dtos[i].Sector,
+			ValidUntil: dtos[i].ValidUntil,
+		}
+	}
+	return result
+}
+
+func (c *RequestConverter) ToDomainBundles(dtos []Bundle, eventID int64) []domain.Bundle {
+	if len(dtos) == 0 {
+		return nil
+	}
+	result := make([]domain.Bundle, len(dtos))
+	for i := range dtos {
+		result[i] = domain.Bundle{
+			EventID:  eventID,
+			Code:     dtos[i].Code,
+			Sector:   dtos[i].Sector,
+			BuyCount: dtos[i].BuyCount,
+			GetCount: dtos[i].GetCount,
+		}
+	}
+	return result
+}
+
+func (c *RequestConverter) ToDomainPromoSet(eventID int64, promos []Promo, early []Early, bundles []Bundle) domain.PromoSet {
+	return domain.PromoSet{
+		EventID: eventID,
+		Promos:  c.ToDomainPromos(promos, eventID),
+		Early:   c.ToDomainEarlyList(early, eventID),
+		Bundles: c.ToDomainBundles(bundles, eventID),
+	}
+}
+
+func (c *RequestConverter) ToDomainPromoFilter(req MyPromosReq) domain.PromoFilter {
 	return domain.PromoFilter{
 		EventID: req.EventID,
 		Limit:   req.Limit,

@@ -53,7 +53,7 @@ func (s *EventService) TransferTicket(ctx context.Context, transfer domain.Ticke
 		return nil
 	}
 
-	if err := s.repo.TransferTicket(ctx, transfer); err != nil {
+	if err := s.repo.TransferTicket(ctx, s.conv.ToStorageTicketTransfer(transfer)); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "repo transfer failed")
 		log.Error("ticket transfer failed",

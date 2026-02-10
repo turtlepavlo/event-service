@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/turtlepavlo/event-service/internal/domain"
 	"github.com/turtlepavlo/event-service/internal/lib/telemetry"
@@ -13,29 +12,29 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) AddPromoCodes(ctx context.Context, actor domain.Performer, promos []domain.PromoCode) ([]int64, error) {
+func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, promos domain.PromoSet) (domain.PromoIDs, error) {
 	tracer := otel.Tracer("/internal/service")
-	ctx, span := tracer.Start(ctx, "EventService.AddPromoCodes")
+	ctx, span := tracer.Start(ctx, "EventService.AddPromos")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, srv.log)
-
-	if actor.Role != Performer {
+	if actor.Role != Performer && actor.Role != Admin {
 		err := errors.New("access denied")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "forbidden")
 
-		log.Warn("access denied: only performers can add promo codes",
+		log.Warn("access denied: only admins or performers can add promos",
 			zap.Int64("user_id", actor.ID),
 			zap.String("user_role", actor.Role),
 		)
-		return nil, err
+		return domain.PromoIDs{}, err
 	}
 
-	eventID := promos[0].EventID
+	eventID := promos.EventID
+	promoCount := len(promos.Promos) + len(promos.Early) + len(promos.Bundles)
 	span.SetAttributes(
 		attribute.Int64("event_id", eventID),
-		attribute.Int("promos_count", len(promos)),
+		attribute.Int("promos_count", promoCount),
 	)
 
 	ownerID, err := srv.repo.GetEventPerformerID(ctx, eventID)
@@ -43,7 +42,7 @@ func (srv *EventService) AddPromoCodes(ctx context.Context, actor domain.Perform
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch event owner")
 		log.Error("failed to fetch event owner", zap.Error(err))
-		return nil, fmt.Errorf("failed to verify event ownership: %w", err)
+		return domain.PromoIDs{}, err
 	}
 
 	if ownerID != actor.ID {
@@ -54,22 +53,22 @@ func (srv *EventService) AddPromoCodes(ctx context.Context, actor domain.Perform
 			zap.Int64("actor_id", actor.ID),
 			zap.Int64("owner_id", ownerID),
 		)
-		return nil, err
+		return domain.PromoIDs{}, err
 	}
 
-	repoPromos := srv.conv.ToStoragePromoCodes(promos)
-	ids, err := srv.repo.AddPromoCodes(ctx, repoPromos)
+	repoPromos := srv.conv.ToStoragePromoSet(promos)
+	ids, err := srv.repo.AddPromos(ctx, repoPromos)
 	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "failed to add promo codes")
-		log.Error("failed to add promo codes", zap.Error(err))
-		return nil, err
+		span.SetStatus(codes.Error, "failed to add promos")
+		log.Error("failed to add promos", zap.Error(err))
+		return domain.PromoIDs{}, err
 	}
 
-	log.Info("promo codes added successfully",
+	log.Info("promos added successfully",
 		zap.Int64("event_id", eventID),
-		zap.Int("count", len(ids)),
+		zap.Int("count", promoCount),
 	)
 
-	return ids, nil
+	return srv.conv.ToDomainPromoIDs(ids), nil
 }

@@ -12,22 +12,22 @@ import (
 	"go.uber.org/zap"
 )
 
-// MyPromoCodes godoc
-// @Summary      Get promo codes
-// @Description  Get list of promo codes filtered by event_id with pagination.
-// @Tags         promocodes
+// MyPromos godoc
+// @Summary      Get promos
+// @Description  Get list of promos filtered by event_id with pagination.
+// @Tags         promos
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.MyPromoCodesReq true "Filter and Pagination"
-// @Success      200 {object} handler.MyPromoCodesRes
+// @Param        request body handler.MyPromosReq true "Filter and Pagination"
+// @Success      200 {object} handler.MyPromosRes
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"
-// @Router       /promocodes/search [post]
+// @Router       /promos/search [post]
 // @Security     ApiKeyAuth
-func (h *Handler) MyPromoCodes(w http.ResponseWriter, r *http.Request) {
-	tracer := otel.Tracer("/transport/http/handler")
-	ctx, span := tracer.Start(r.Context(), "Handler.MyPromoCodes")
+func (h *Handler) MyPromos(w http.ResponseWriter, r *http.Request) {
+	tracer := otel.Tracer("/http/handler")
+	ctx, span := tracer.Start(r.Context(), "Handler.MyPromos")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, h.log)
@@ -38,7 +38,7 @@ func (h *Handler) MyPromoCodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request MyPromoCodesReq
+	var request MyPromosReq
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "decode failed")
@@ -48,7 +48,7 @@ func (h *Handler) MyPromoCodes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filter := h.reqConv.ToDomainPromoFilter(request)
-	promos, _, err := h.srv.GetPromoCodes(ctx, actor, filter)
+	promos, _, err := h.srv.GetPromos(ctx, actor, filter)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "service get promos failed")
@@ -57,7 +57,7 @@ func (h *Handler) MyPromoCodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := h.respConv.ToRespMyPromoCodes(promos)
+	response := h.respConv.ToRespMyPromos(promos)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {

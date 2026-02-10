@@ -13,7 +13,9 @@ type (
 		MinPriceCof   float64   `json:"min_price_cof" example:"1.0"`
 
 		Constructor []TicketConstructor `json:"constructor,omitempty"`
-		PromoCodes  []PromoCode         `json:"promo_codes,omitempty"`
+		Promos      []Promo             `json:"promos,omitempty"`
+		Early       []Early             `json:"early,omitempty"`
+		Bundles     []Bundle            `json:"bundles,omitempty"`
 	}
 
 	CreateEventResp struct {
@@ -37,36 +39,53 @@ type UpdateEventReq struct {
 	MinPriceCof float64   `json:"min_price_cof" example:"1.2"`
 }
 
-type PromoCode struct {
-	Code           string    `json:"code" example:"EARLYBIRD"`
-	Type           string    `json:"type" example:"percent"`
-	Value          float64   `json:"value" example:"10.0"`
-	Sector         string    `json:"sector,omitempty" example:"VIP"`
-	ValidFrom      time.Time `json:"valid_from,omitempty"`
-	ValidUntil     time.Time `json:"valid_until,omitempty"`
-	BundleBuyCount int64     `json:"bundle_buy_count,omitempty" example:"2"`
-	BundleGetCount int64     `json:"bundle_get_count,omitempty" example:"1"`
+type Promo struct {
+	Code   string  `json:"code" example:"PROMO10"`
+	Type   string  `json:"type" example:"percent"`
+	Value  float64 `json:"value" example:"10.0"`
+	Sector string  `json:"sector,omitempty" example:"VIP"`
+}
+
+type Early struct {
+	Code       string    `json:"code" example:"EARLYBIRD"`
+	Type       string    `json:"type" example:"percent"`
+	Value      float64   `json:"value" example:"15.0"`
+	Sector     string    `json:"sector,omitempty" example:"VIP"`
+	ValidUntil time.Time `json:"valid_until" example:"2026-09-10T09:00:00Z"`
+}
+
+type Bundle struct {
+	Code     string `json:"code" example:"B2G1"`
+	Sector   string `json:"sector,omitempty" example:"VIP"`
+	BuyCount int64  `json:"buy_count,omitempty" example:"2"`
+	GetCount int64  `json:"get_count,omitempty" example:"1"`
 }
 
 type (
-	MyPromoCodesReq struct {
+	MyPromosReq struct {
 		EventID int64 `json:"event_id,omitempty" example:"5501"`
 		Limit   int64 `json:"limit" example:"10"`
 		Offset  int64 `json:"offset" example:"0"`
 	}
 
-	MyPromoCodesRes struct {
-		PromoCodes []PromoCode `json:"promo_codes"`
+	MyPromosRes struct {
+		Promos  []Promo  `json:"promos"`
+		Early   []Early  `json:"early"`
+		Bundles []Bundle `json:"bundles"`
 	}
 )
 
 type (
-	AddPromoCodeReq struct {
-		EventID int64       `json:"event_id" example:"5501"`
-		Promos  []PromoCode `json:"promos"`
+	AddPromoReq struct {
+		EventID int64    `json:"event_id" example:"5501"`
+		Promos  []Promo  `json:"promos,omitempty"`
+		Early   []Early  `json:"early,omitempty"`
+		Bundles []Bundle `json:"bundles,omitempty"`
 	}
 
-	AddPromoCodeResp struct {
-		PromoCodeIDs []int64 `json:"promo_code_ids" example:"[88, 89]"`
+	AddPromoResp struct {
+		PromoIDs  []int64 `json:"promo_ids,omitempty" example:"88"`
+		EarlyIDs  []int64 `json:"early_ids,omitempty" example:"12"`
+		BundleIDs []int64 `json:"bundle_ids,omitempty" example:"7"`
 	}
 )

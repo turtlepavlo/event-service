@@ -12,26 +12,25 @@ import (
 	"go.uber.org/zap"
 )
 
-// AddPromoCode godoc
-// @Summary      Add multiple promo codes to an existing event
-// @Description  Adds a list of promo codes linked to an event.
-// @Tags         promocodes
+// AddPromos godoc
+// @Summary      Add promos to an existing event
+// @Description  Adds promos, early promos, and bundle promos linked to an event.
+// @Tags         promos
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.AddPromoCodeReq true "Promo codes data"
-// @Success      201 {object} handler.AddPromoCodeResp
+// @Param        request body handler.AddPromoReq true "Promos data"
+// @Success      201 {object} handler.AddPromoResp
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"
-// @Router       /promocodes [post]
+// @Router       /promos [post]
 // @Security     ApiKeyAuth
-func (h *Handler) AddPromoCode(w http.ResponseWriter, r *http.Request) {
-	tracer := otel.Tracer("event-service/internal/transport/http/handler")
-	ctx, span := tracer.Start(r.Context(), "Handler.AddPromoCode")
+func (h *Handler) AddPromos(w http.ResponseWriter, r *http.Request) {
+	tracer := otel.Tracer("/transport/http/handler")
+	ctx, span := tracer.Start(r.Context(), "Handler.AddPromos")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, h.log)
-
 	actor, ok := ctx.Value(middleware.PerformerContextKey{}).(domain.Performer)
 	if !ok {
 		log.Error("performer context missing")
@@ -39,7 +38,7 @@ func (h *Handler) AddPromoCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request AddPromoCodeReq
+	var request AddPromoReq
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "decode failed")
@@ -48,8 +47,8 @@ func (h *Handler) AddPromoCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	promos := h.reqConv.ToDomainPromoCodes(request.Promos, request.EventID)
-	ids, err := h.srv.AddPromoCodes(ctx, actor, promos)
+	promos := h.reqConv.ToDomainPromoSet(request.EventID, request.Promos, request.Early, request.Bundles)
+	ids, err := h.srv.AddPromos(ctx, actor, promos)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "service add promos failed")
@@ -60,7 +59,7 @@ func (h *Handler) AddPromoCode(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	response := h.respConv.ToRespAddPromoCodes(ids)
+	response := h.respConv.ToRespAddPromos(ids)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "encode failed")

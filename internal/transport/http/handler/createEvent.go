@@ -14,18 +14,18 @@ import (
 
 // CreateEvent godoc
 // @Summary      Create a new event with tickets
-// @Description  Creates an event and generates tickets for it using "constructor" and adds promo codes.
+// @Description  Creates an event and generates tickets for it using "constructor" and adds promos.
 // @Tags         events
 // @Accept       json
 // @Produce      json
-// @Param        event body handler.CreateEventRequest true "Event creation data"
-// @Success      201 {object} handler.CreateEventResponse
+// @Param        event body handler.CreateEventReq true "Event creation data"
+// @Success      201 {object} handler.CreateEventResp
 // @Failure      400 {string} string "Bad Request"
 // @Failure      500 {string} string "Internal Server Error"
 // @Router       /events [post]
 // @Security     ApiKeyAuth
 func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
-	tracer := otel.Tracer("event-service/internal/transport/http/handler")
+	tracer := otel.Tracer("/transport/http/handler")
 	ctx, span := tracer.Start(r.Context(), "Handler.Create")
 	defer span.End()
 
@@ -49,8 +49,8 @@ func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 
 	event := h.reqConv.ToDomainCreateEvent(request)
 	sectors := h.reqConv.ToDomainTicketSectors(request.Constructor)
-	promoCodes := h.reqConv.ToDomainPromoCodes(request.PromoCodes, 0)
-	eventID, err := h.srv.CreateEvent(ctx, actor, event, sectors, promoCodes)
+	promoSet := h.reqConv.ToDomainPromoSet(0, request.Promos, request.Early, request.Bundles)
+	eventID, err := h.srv.CreateEvent(ctx, actor, event, sectors, promoSet)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "service create failed")

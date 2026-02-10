@@ -9,7 +9,6 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
-	"github.com/turtlepavlo/event-service/internal/domain"
 	"go.uber.org/zap"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -60,9 +59,17 @@ func TestRepository_CreateEvent(t *testing.T) {
 			{VenueID: 20, SectorName: "A", RowNumber: 1, SeatNumber: 2, Price: 1000},
 		}
 
-		promos := []PromoCodes{
-			{Code: "PROMO1", Type: "fixed", Value: 100, ValidFrom: now, ValidUntil: now.Add(48 * time.Hour)},
-			{Code: "PROMO2", Type: "percent", Value: 10, ValidFrom: now, ValidUntil: now.Add(48 * time.Hour)},
+		promos := PromoSet{
+			Promos: []PromoCodes{
+				{Code: "PROMO1", Type: "fixed", Value: 100},
+				{Code: "PROMO2", Type: "percent", Value: 10},
+			},
+			Early: []EarlyPromos{
+				{Code: "EARLY1", Type: "percent", Value: 15, ValidUntil: now.Add(48 * time.Hour)},
+			},
+			Bundles: []BundlePromos{
+				{Code: "B2G1", BuyCount: 2, GetCount: 1},
+			},
 		}
 
 		mock.ExpectBegin()
@@ -82,6 +89,14 @@ func TestRepository_CreateEvent(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo_codes"`)).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"id"}).AddRow(1).AddRow(2),
+			)
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early_promos"`)).
+			WillReturnRows(
+				sqlmock.NewRows([]string{"id"}).AddRow(3),
+			)
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bundle_promos"`)).
+			WillReturnRows(
+				sqlmock.NewRows([]string{"id"}).AddRow(4),
 			)
 
 		mock.ExpectCommit()
@@ -105,7 +120,7 @@ func TestRepository_CreateEvent(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(202)))
 		mock.ExpectCommit()
 
-		id, err := repo.CreateEvent(ctx, ev, nil, nil)
+		id, err := repo.CreateEvent(ctx, ev, nil, PromoSet{})
 		require.NoError(t, err)
 		require.Equal(t, int64(202), id)
 	})
@@ -122,7 +137,7 @@ func TestRepository_CreateEvent(t *testing.T) {
 			WillReturnError(errors.New("insert failed"))
 		mock.ExpectRollback()
 
-		id, err := repo.CreateEvent(ctx, ev, nil, nil)
+		id, err := repo.CreateEvent(ctx, ev, nil, PromoSet{})
 		require.Error(t, err)
 		require.Equal(t, int64(0), id)
 	})
@@ -278,7 +293,7 @@ func TestRepository_TransferTicket(t *testing.T) {
 		defer cleanup()
 
 		ctx := context.Background()
-		in := domain.TicketTransfer{
+		transfer := TicketTransfer{
 			TicketID:   1,
 			FromUserID: 10,
 			ToUserID:   20,
@@ -286,11 +301,11 @@ func TestRepository_TransferTicket(t *testing.T) {
 
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets" SET "user_id"=$1 WHERE id = $2 AND user_id = $3`)).
-			WithArgs(in.ToUserID, in.TicketID, in.FromUserID).
+			WithArgs(transfer.ToUserID, transfer.TicketID, transfer.FromUserID).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.TransferTicket(ctx, in)
+		err := repo.TransferTicket(ctx, transfer)
 		require.NoError(t, err)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -300,48 +315,61 @@ func TestRepository_TransferTicket(t *testing.T) {
 		defer cleanup()
 
 		ctx := context.Background()
-		in := domain.TicketTransfer{TicketID: 1, FromUserID: 10, ToUserID: 20}
+		transfer := TicketTransfer{TicketID: 1, FromUserID: 10, ToUserID: 20}
 
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 
-		err := repo.TransferTicket(ctx, in)
+		err := repo.TransferTicket(ctx, transfer)
 		require.NoError(t, err)
 	})
 }
 
-func TestRepository_AddPromoCodes(t *testing.T) {
+func TestRepository_AddPromos(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
 
 		ctx := context.Background()
-		promos := []PromoCodes{
-			{Code: "A", Type: "fix", Value: 50},
-			{Code: "B", Type: "perc", Value: 10},
+		promos := PromoSet{
+			Promos: []PromoCodes{
+				{Code: "A", Type: "fix", Value: 50},
+			},
+			Early: []EarlyPromos{
+				{Code: "E1", Type: "perc", Value: 10, ValidUntil: time.Now().Add(24 * time.Hour)},
+			},
+			Bundles: []BundlePromos{
+				{Code: "B2G1", BuyCount: 2, GetCount: 1},
+			},
 		}
 
 		mock.ExpectBegin()
 		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo_codes"`)).
-			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1).AddRow(2))
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early_promos"`)).
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(2))
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bundle_promos"`)).
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
 		mock.ExpectCommit()
 
-		ids, err := repo.AddPromoCodes(ctx, promos)
+		ids, err := repo.AddPromos(ctx, promos)
 		require.NoError(t, err)
-		require.Len(t, ids, 2)
+		require.Len(t, ids.Promos, 1)
+		require.Len(t, ids.Early, 1)
+		require.Len(t, ids.Bundles, 1)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 
-func TestRepository_GetPromoCodes(t *testing.T) {
+func TestRepository_GetPromos(t *testing.T) {
 	t.Run("success with filter", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
 
 		ctx := context.Background()
-		filter := domain.PromoFilter{
+		filter := PromoFilter{
 			EventID: 100,
 			Limit:   10,
 			Offset:  0,
@@ -351,25 +379,54 @@ func TestRepository_GetPromoCodes(t *testing.T) {
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo_codes" WHERE event_id = $1`)).
 			WithArgs(filter.EventID).
-			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 
 		columns := []string{
 			"id", "event_id", "code", "type", "value",
-			"sector_name", "valid_from", "valid_until",
-			"bundle_buy_count", "bundle_get_count",
+			"sector_name", "created_at",
 		}
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "promo_codes" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
 			WithArgs(filter.EventID, filter.Limit).
 			WillReturnRows(sqlmock.NewRows(columns).
-				AddRow(1, 100, "TEST1", "fixed", 100.0, "VIP", now, now.Add(time.Hour), 0, 0).
-				AddRow(2, 100, "TEST2", "percent", 10.0, "", now, now.Add(time.Hour), 0, 0))
+				AddRow(1, 100, "TEST1", "fixed", 100.0, "VIP", now).
+				AddRow(2, 100, "TEST2", "percent", 10.0, "", now))
 
-		list, total, err := repo.GetPromoCodes(ctx, filter)
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "early_promos" WHERE event_id = $1`)).
+			WithArgs(filter.EventID).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+
+		earlyColumns := []string{
+			"id", "event_id", "code", "type", "value",
+			"sector_name", "valid_until", "created_at",
+		}
+
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "early_promos" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
+			WithArgs(filter.EventID, filter.Limit).
+			WillReturnRows(sqlmock.NewRows(earlyColumns).
+				AddRow(3, 100, "EARLY1", "percent", 15.0, "VIP", now.Add(time.Hour), now))
+
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "bundle_promos" WHERE event_id = $1`)).
+			WithArgs(filter.EventID).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+
+		bundleColumns := []string{
+			"id", "event_id", "code", "sector_name",
+			"bundle_buy_count", "bundle_get_count", "created_at",
+		}
+
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bundle_promos" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
+			WithArgs(filter.EventID, filter.Limit).
+			WillReturnRows(sqlmock.NewRows(bundleColumns).
+				AddRow(4, 100, "B2G1", "VIP", 2, 1, now))
+
+		list, total, err := repo.GetPromos(ctx, filter)
 		require.NoError(t, err)
-		require.Equal(t, int64(5), total)
-		require.Len(t, list, 2)
-		require.Equal(t, "TEST1", list[0].Code)
+		require.Equal(t, int64(4), total)
+		require.Len(t, list.Promos, 2)
+		require.Len(t, list.Early, 1)
+		require.Len(t, list.Bundles, 1)
+		require.Equal(t, "TEST1", list.Promos[0].Code)
 
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -378,12 +435,12 @@ func TestRepository_GetPromoCodes(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
 
-		filter := domain.PromoFilter{EventID: 100}
+		filter := PromoFilter{EventID: 100}
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo_codes"`)).
 			WillReturnError(errors.New("count failed"))
 
-		_, _, err := repo.GetPromoCodes(context.Background(), filter)
+		_, _, err := repo.GetPromos(context.Background(), filter)
 		require.Error(t, err)
 	})
 }

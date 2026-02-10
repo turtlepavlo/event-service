@@ -27,6 +27,8 @@ func NewRouter(hand *Handler, cfg transport.Config, zapLog *zap.Logger, authVali
 
 	api.HandleFunc("/events", hand.CreateEvent).Methods(http.MethodPost)
 	api.HandleFunc("/events", hand.UpdateEvent).Methods(http.MethodPut)
+	api.HandleFunc("/promos", hand.AddPromos).Methods(http.MethodPost)
+	api.HandleFunc("/promos/search", hand.MyPromos).Methods(http.MethodPost)
 
 	return rout
 }

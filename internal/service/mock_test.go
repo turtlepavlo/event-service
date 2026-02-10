@@ -18,7 +18,7 @@ type MockEventRepo struct {
 	mock.Mock
 }
 
-func (m *MockEventRepo) CreateEvent(ctx context.Context, e storage.Events, t []storage.Tickets, p []storage.PromoCodes) (int64, error) {
+func (m *MockEventRepo) CreateEvent(ctx context.Context, e storage.Events, t []storage.Tickets, p storage.PromoSet) (int64, error) {
 	args := m.Called(ctx, e, t, p)
 	if args.Get(0) == nil {
 		return 0, args.Error(1)
@@ -50,8 +50,8 @@ func (m *MockEventRepo) ConfirmTicketPayment(ctx context.Context, ticketID int64
 	return args.Error(0)
 }
 
-func (m *MockEventRepo) TransferTicket(ctx context.Context, in domain.TicketTransfer) error {
-	args := m.Called(ctx, in)
+func (m *MockEventRepo) TransferTicket(ctx context.Context, transfer storage.TicketTransfer) error {
+	args := m.Called(ctx, transfer)
 	return args.Error(0)
 }
 
@@ -60,20 +60,20 @@ func (m *MockEventRepo) ConfirmTicketRefund(ctx context.Context, ticketID int64)
 	return args.Error(0)
 }
 
-func (m *MockEventRepo) AddPromoCodes(ctx context.Context, promos []storage.PromoCodes) ([]int64, error) {
+func (m *MockEventRepo) AddPromos(ctx context.Context, promos storage.PromoSet) (storage.PromoIDs, error) {
 	args := m.Called(ctx, promos)
 	if args.Get(0) == nil {
-		return nil, args.Error(1)
+		return storage.PromoIDs{}, args.Error(1)
 	}
-	return args.Get(0).([]int64), args.Error(1)
+	return args.Get(0).(storage.PromoIDs), args.Error(1)
 }
 
-func (m *MockEventRepo) GetPromoCodes(ctx context.Context, filter domain.PromoFilter) ([]storage.PromoCodes, int64, error) {
+func (m *MockEventRepo) GetPromos(ctx context.Context, filter storage.PromoFilter) (storage.PromoSet, int64, error) {
 	args := m.Called(ctx, filter)
 	if args.Get(0) == nil {
-		return nil, 0, args.Error(2)
+		return storage.PromoSet{}, 0, args.Error(2)
 	}
-	return args.Get(0).([]storage.PromoCodes), args.Get(1).(int64), args.Error(2)
+	return args.Get(0).(storage.PromoSet), args.Get(1).(int64), args.Error(2)
 }
 
 func TestEventService_CreateEvent(t *testing.T) {
@@ -179,7 +179,7 @@ func TestEventService_CreateEvent(t *testing.T) {
 					mock.Anything,
 					mock.AnythingOfType("storage.Events"),
 					mock.AnythingOfType("[]storage.Tickets"),
-					mock.AnythingOfType("[]storage.PromoCodes"),
+					mock.AnythingOfType("storage.PromoSet"),
 				).Return(int64(0), errors.New("db failure")).Once()
 			},
 			wantErr: true,
@@ -235,7 +235,7 @@ func TestEventService_CreateEvent(t *testing.T) {
 					}
 				}()
 
-				_, err = srv.CreateEvent(context.Background(), tc.actor, tc.event, tc.sectors, nil)
+				_, err = srv.CreateEvent(context.Background(), tc.actor, tc.event, tc.sectors, domain.PromoSet{})
 			}()
 
 			if tc.wantPanic {
@@ -249,7 +249,7 @@ func TestEventService_CreateEvent(t *testing.T) {
 				}
 			}
 
-			if tc.actor.Role != Performer || tc.event == nil || (tc.event != nil && tc.event.StartDate.Before(time.Now())) {
+			if (tc.actor.Role != Performer && tc.actor.Role != Admin) || tc.event == nil || (tc.event != nil && tc.event.StartDate.Before(time.Now())) {
 				repo.AssertNotCalled(t, "CreateEvent", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			}
 
@@ -412,30 +412,30 @@ func TestEventService_UpdateEvent(t *testing.T) {
 func TestEventService_TransferTicket_Table(t *testing.T) {
 	tests := []struct {
 		name      string
-		in        domain.TicketTransfer
+		transfer  domain.TicketTransfer
 		mockSetup func(m *MockEventRepo)
 		wantErr   bool
 	}{
 		{
 			name:      "invalid input -> skip (no repo call, no error)",
-			in:        domain.TicketTransfer{TicketID: 0, FromUserID: 1, ToUserID: 2},
+			transfer:  domain.TicketTransfer{TicketID: 0, FromUserID: 1, ToUserID: 2},
 			mockSetup: func(m *MockEventRepo) {},
 			wantErr:   false,
 		},
 		{
 			name:      "same user -> skip (no repo call, no error)",
-			in:        domain.TicketTransfer{TicketID: 10, FromUserID: 5, ToUserID: 5},
+			transfer:  domain.TicketTransfer{TicketID: 10, FromUserID: 5, ToUserID: 5},
 			mockSetup: func(m *MockEventRepo) {},
 			wantErr:   false,
 		},
 		{
-			name: "repo error -> returns error",
-			in:   domain.TicketTransfer{TicketID: 11, FromUserID: 1, ToUserID: 2},
+			name:     "repo error -> returns error",
+			transfer: domain.TicketTransfer{TicketID: 11, FromUserID: 1, ToUserID: 2},
 			mockSetup: func(m *MockEventRepo) {
 				m.On(
 					"TransferTicket",
 					mock.Anything,
-					mock.MatchedBy(func(x domain.TicketTransfer) bool {
+					mock.MatchedBy(func(x storage.TicketTransfer) bool {
 						return x.TicketID == 11 && x.FromUserID == 1 && x.ToUserID == 2
 					}),
 				).Return(errors.New("db down")).Once()
@@ -443,13 +443,13 @@ func TestEventService_TransferTicket_Table(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "ok -> repo called, no error",
-			in:   domain.TicketTransfer{TicketID: 12, FromUserID: 7, ToUserID: 8},
+			name:     "ok -> repo called, no error",
+			transfer: domain.TicketTransfer{TicketID: 12, FromUserID: 7, ToUserID: 8},
 			mockSetup: func(m *MockEventRepo) {
 				m.On(
 					"TransferTicket",
 					mock.Anything,
-					mock.MatchedBy(func(x domain.TicketTransfer) bool {
+					mock.MatchedBy(func(x storage.TicketTransfer) bool {
 						return x.TicketID == 12 && x.FromUserID == 7 && x.ToUserID == 8
 					}),
 				).Return(nil).Once()
@@ -466,7 +466,7 @@ func TestEventService_TransferTicket_Table(t *testing.T) {
 
 			srv := NewEventService(repo, zap.NewNop())
 
-			err := srv.TransferTicket(context.Background(), tc.in)
+			err := srv.TransferTicket(context.Background(), tc.transfer)
 
 			if tc.wantErr {
 				assert.Error(t, err)
@@ -474,7 +474,7 @@ func TestEventService_TransferTicket_Table(t *testing.T) {
 				assert.NoError(t, err)
 			}
 
-			if tc.in.TicketID <= 0 || tc.in.FromUserID <= 0 || tc.in.ToUserID <= 0 || tc.in.FromUserID == tc.in.ToUserID {
+			if tc.transfer.TicketID <= 0 || tc.transfer.FromUserID <= 0 || tc.transfer.ToUserID <= 0 || tc.transfer.FromUserID == tc.transfer.ToUserID {
 				repo.AssertNotCalled(t, "TransferTicket", mock.Anything, mock.Anything)
 			}
 

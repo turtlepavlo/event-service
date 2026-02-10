@@ -8,10 +8,10 @@ import (
 )
 
 type EventService interface {
-	CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector, promoCodes []domain.PromoCode) (int64, error)
+	CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector, promos domain.PromoSet) (int64, error)
 	UpdateEvent(ctx context.Context, actor domain.Performer, event *domain.Event) error
-	AddPromoCodes(ctx context.Context, actor domain.Performer, promos []domain.PromoCode) ([]int64, error)
-	GetPromoCodes(ctx context.Context, actor domain.Performer, filter domain.PromoFilter) ([]domain.PromoCode, int64, error)
+	AddPromos(ctx context.Context, actor domain.Performer, promos domain.PromoSet) (domain.PromoIDs, error)
+	GetPromos(ctx context.Context, actor domain.Performer, filter domain.PromoFilter) (domain.PromoSet, int64, error)
 }
 
 type Handler struct {

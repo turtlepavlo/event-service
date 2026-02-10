@@ -11,7 +11,7 @@ import (
 )
 
 func (srv *EventService) ConfirmTicketPayment(ctx context.Context, ticketID int64) error {
-	tracer := otel.Tracer("event-service/internal/service")
+	tracer := otel.Tracer("/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.ConfirmTicketPayment")
 	defer span.End()
 

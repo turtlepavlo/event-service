@@ -19,7 +19,7 @@ import (
 // @Tags         events
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.UpdateEventRequest true "Event update data"
+// @Param        request body handler.UpdateEventReq true "Event update data"
 // @Success      204 "No Content"
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"

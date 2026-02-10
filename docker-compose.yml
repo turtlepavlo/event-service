@@ -8,6 +8,7 @@ x-event-service-common-env: &event-service-common-env
   DB_PASSWORD: ${DB_PASSWORD:-event_pass_secure}
   DB_NAME: ${DB_NAME:-event_db}
   DB_SSLMODE: ${DB_SSLMODE:-disable}
+  DB_REPLICA_PORT: ${DB_REPLICA_PORT:-5432}
 
   JWT_SECRET: ${JWT_SECRET:-test-secret-key}
   HTTP_PORT: ${HTTP_PORT:-6660}
@@ -27,6 +28,13 @@ x-event-service-common-env: &event-service-common-env
   KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP:-event_service_group}
   KAFKA_MIN_BYTES: ${KAFKA_MIN_BYTES:-10240}
   KAFKA_MAX_BYTES: ${KAFKA_MAX_BYTES:-10485760}
+
+  TRANSFER_KAFKA_HOST: ${TRANSFER_KAFKA_HOST:-${KAFKA_HOST:-kafka}}
+  TRANSFER_KAFKA_PORT: ${TRANSFER_KAFKA_PORT:-${KAFKA_PORT:-29092}}
+  TRANSFER_KAFKA_TOPIC: ${TRANSFER_KAFKA_TOPIC:-ticket_transfer_requested}
+  TRANSFER_KAFKA_CONSUMER_GROUP: ${TRANSFER_KAFKA_CONSUMER_GROUP:-event_service_transfer_group}
+  TRANSFER_KAFKA_MIN_BYTES: ${TRANSFER_KAFKA_MIN_BYTES:-10240}
+  TRANSFER_KAFKA_MAX_BYTES: ${TRANSFER_KAFKA_MAX_BYTES:-10485760}
 
 services:
   event-db:
@@ -118,30 +126,7 @@ services:
       - "${HTTP_PORT_HOST:-6660}:6660"
     networks:
       - default
-      - monitoring_net
-      - analytics_net
-    restart: unless-stopped
-
-  event-consumer:
-    build:
-      context: .
-      dockerfile: Dockerfile.consumer
-      ssh:
-        - default
-    container_name: event-consumer
-    env_file:
-      - .env
-    environment:
-      <<: *event-service-common-env
-    depends_on:
-      event-db:
-        condition: service_healthy
-      event-db-replica:
-        condition: service_healthy
-    networks:
-      - default
-      - monitoring_net
-      - analytics_net
+      - infra_shared
     restart: unless-stopped
 
   event-debezium:
@@ -150,7 +135,7 @@ services:
     ports:
       - "8083:8083"
     environment:
-      BOOTSTRAP_SERVERS: kafka:29092
+      BOOTSTRAP_SERVERS: "${KAFKA_HOST:-kafka}:${KAFKA_PORT:-29092}"
 
       GROUP_ID: event_service_cdc
       CONFIG_STORAGE_TOPIC: event_service_cdc_configs
@@ -174,7 +159,7 @@ services:
         condition: service_healthy
     networks:
       - default
-      - analytics_net
+      - infra_shared
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8083/ >/dev/null || exit 1"]
@@ -190,7 +175,7 @@ services:
       event-debezium:
         condition: service_healthy
     networks:
-      - analytics_net
+      - infra_shared
     restart: "no"
     entrypoint: []
     command:
@@ -265,7 +250,7 @@ services:
           {
             "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
             "tasks.max": "1",
-            "database.hostname": "event-db-replica",
+            "database.hostname": "event-db",
             "database.port": "5432",
             "database.user": "event_service",
             "database.password": "event_pass_secure",
@@ -297,7 +282,7 @@ services:
             "config": {
               "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
               "tasks.max": "1",
-              "database.hostname": "event-db-replica",
+              "database.hostname": "event-db",
               "database.port": "5432",
               "database.user": "event_service",
               "database.password": "event_pass_secure",
@@ -333,10 +318,6 @@ networks:
   default:
     driver: bridge
 
-  monitoring_net:
+  infra_shared:
     external: true
-    name: metrics_default
-
-  analytics_net:
-    external: true
-    name: analytics_analytics_net
+    name: infra_shared

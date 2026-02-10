@@ -32,15 +32,57 @@ type row struct {
 	PerformerID int64 `gorm:"column:performer_id"`
 }
 
+type PromoFilter struct {
+	EventID int64
+	Limit   int64
+	Offset  int64
+}
+
+type TicketTransfer struct {
+	TicketID   int64
+	FromUserID int64
+	ToUserID   int64
+}
+
 type PromoCodes struct {
-	ID             int64     `gorm:"primaryKey;column:id;autoIncrement"`
-	EventID        int64     `gorm:"column:event_id;not null"`
-	Code           string    `gorm:"column:code;not null"`
-	Type           string    `gorm:"column:type;not null"`
-	Value          float64   `gorm:"column:value;not null"`
-	SectorName     string    `gorm:"column:sector_name"`
-	ValidFrom      time.Time `gorm:"column:valid_from"`
-	ValidUntil     time.Time `gorm:"column:valid_until"`
-	BundleBuyCount int64     `gorm:"column:bundle_buy_count"`
-	BundleGetCount int64     `gorm:"column:bundle_get_count"`
+	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
+	EventID    int64     `gorm:"column:event_id;not null"`
+	Code       string    `gorm:"column:code;not null"`
+	Type       string    `gorm:"column:type;not null"`
+	Value      float64   `gorm:"column:value;not null"`
+	SectorName string    `gorm:"column:sector_name"`
+	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
+}
+
+type EarlyPromos struct {
+	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
+	EventID    int64     `gorm:"column:event_id;not null"`
+	Code       string    `gorm:"column:code;not null"`
+	Type       string    `gorm:"column:type;not null"`
+	Value      float64   `gorm:"column:value;not null"`
+	SectorName string    `gorm:"column:sector_name"`
+	ValidUntil time.Time `gorm:"column:valid_until;not null"`
+	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
+}
+
+type BundlePromos struct {
+	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
+	EventID    int64     `gorm:"column:event_id;not null"`
+	Code       string    `gorm:"column:code;not null"`
+	SectorName string    `gorm:"column:sector_name"`
+	BuyCount   int64     `gorm:"column:bundle_buy_count;not null"`
+	GetCount   int64     `gorm:"column:bundle_get_count;not null"`
+	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
+}
+
+type PromoSet struct {
+	Promos  []PromoCodes
+	Early   []EarlyPromos
+	Bundles []BundlePromos
+}
+
+type PromoIDs struct {
+	Promos  []int64
+	Early   []int64
+	Bundles []int64
 }
