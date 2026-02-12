@@ -32,12 +32,6 @@ type row struct {
 	PerformerID int64 `gorm:"column:performer_id"`
 }
 
-type PromoFilter struct {
-	EventID int64
-	Limit   int64
-	Offset  int64
-}
-
 type TicketTransfer struct {
 	TicketID   int64
 	FromUserID int64
@@ -73,16 +67,4 @@ type BundlePromos struct {
 	BuyCount   int64     `gorm:"column:bundle_buy_count;not null"`
 	GetCount   int64     `gorm:"column:bundle_get_count;not null"`
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
-}
-
-type PromoSet struct {
-	Promos  []PromoCodes
-	Early   []EarlyPromos
-	Bundles []BundlePromos
-}
-
-type PromoIDs struct {
-	Promos  []int64
-	Early   []int64
-	Bundles []int64
 }

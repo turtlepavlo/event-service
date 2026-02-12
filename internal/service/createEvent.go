@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector, promos domain.PromoSet) (int64, error) {
+func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector, promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) (int64, error) {
 	tracer := otel.Tracer("/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.CreateEvent")
 	defer span.End()
@@ -54,7 +54,7 @@ func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer
 		return 0, err
 	}
 
-	promoCount := len(promos.Promos) + len(promos.Early) + len(promos.Bundles)
+	promoCount := len(promos) + len(early) + len(bundles)
 	event.PerformerID = actor.ID
 	span.SetAttributes(
 		attribute.String("event_name", event.Name),
@@ -66,8 +66,10 @@ func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer
 
 	repoEvent := srv.conv.toRepoEventModel(event)
 	repoTickets := srv.conv.toRepoTickets(repoEvent.VenueID, sectors)
-	repoPromos := srv.conv.ToStoragePromoSet(promos)
-	id, err := srv.repo.CreateEvent(ctx, repoEvent, repoTickets, repoPromos)
+	repoPromos := srv.conv.ToStoragePromos(promos)
+	repoEarly := srv.conv.ToStorageEarly(early)
+	repoBundles := srv.conv.ToStorageBundles(bundles)
+	id, err := srv.repo.CreateEvent(ctx, repoEvent, repoTickets, repoPromos, repoEarly, repoBundles)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to create event with tickets")

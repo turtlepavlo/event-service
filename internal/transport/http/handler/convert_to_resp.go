@@ -8,19 +8,19 @@ func NewResponseConverter() *ResponseConverter {
 	return &ResponseConverter{}
 }
 
-func (c *ResponseConverter) ToRespAddPromos(ids domain.PromoIDs) AddPromoResp {
+func (c *ResponseConverter) ToRespAddPromos(promoIDs []int64, earlyIDs []int64, bundleIDs []int64) AddPromoResp {
 	return AddPromoResp{
-		PromoIDs:  ids.Promos,
-		EarlyIDs:  ids.Early,
-		BundleIDs: ids.Bundles,
+		PromoIDs:  promoIDs,
+		EarlyIDs:  earlyIDs,
+		BundleIDs: bundleIDs,
 	}
 }
 
-func (c *ResponseConverter) ToRespMyPromos(domains domain.PromoSet) MyPromosRes {
+func (c *ResponseConverter) ToRespMyPromos(promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) MyPromosRes {
 	return MyPromosRes{
-		Promos:  c.ToRespPromos(domains.Promos),
-		Early:   c.ToRespEarly(domains.Early),
-		Bundles: c.ToRespBundles(domains.Bundles),
+		Promos:  c.ToRespPromos(promos),
+		Early:   c.ToRespEarly(early),
+		Bundles: c.ToRespBundles(bundles),
 	}
 }
 

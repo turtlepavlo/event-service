@@ -18,8 +18,8 @@ type MockEventRepo struct {
 	mock.Mock
 }
 
-func (m *MockEventRepo) CreateEvent(ctx context.Context, e storage.Events, t []storage.Tickets, p storage.PromoSet) (int64, error) {
-	args := m.Called(ctx, e, t, p)
+func (m *MockEventRepo) CreateEvent(ctx context.Context, e storage.Events, t []storage.Tickets, p []storage.PromoCodes, early []storage.EarlyPromos, bundles []storage.BundlePromos) (int64, error) {
+	args := m.Called(ctx, e, t, p, early, bundles)
 	if args.Get(0) == nil {
 		return 0, args.Error(1)
 	}
@@ -60,20 +60,20 @@ func (m *MockEventRepo) ConfirmTicketRefund(ctx context.Context, ticketID int64)
 	return args.Error(0)
 }
 
-func (m *MockEventRepo) AddPromos(ctx context.Context, promos storage.PromoSet) (storage.PromoIDs, error) {
-	args := m.Called(ctx, promos)
+func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.PromoCodes, early []storage.EarlyPromos, bundles []storage.BundlePromos) ([]int64, []int64, []int64, error) {
+	args := m.Called(ctx, promos, early, bundles)
 	if args.Get(0) == nil {
-		return storage.PromoIDs{}, args.Error(1)
+		return nil, nil, nil, args.Error(3)
 	}
-	return args.Get(0).(storage.PromoIDs), args.Error(1)
+	return args.Get(0).([]int64), args.Get(1).([]int64), args.Get(2).([]int64), args.Error(3)
 }
 
-func (m *MockEventRepo) GetPromos(ctx context.Context, filter storage.PromoFilter) (storage.PromoSet, int64, error) {
-	args := m.Called(ctx, filter)
+func (m *MockEventRepo) GetPromos(ctx context.Context, eventID int64, limit int64, offset int64) ([]storage.PromoCodes, []storage.EarlyPromos, []storage.BundlePromos, int64, error) {
+	args := m.Called(ctx, eventID, limit, offset)
 	if args.Get(0) == nil {
-		return storage.PromoSet{}, 0, args.Error(2)
+		return nil, nil, nil, 0, args.Error(4)
 	}
-	return args.Get(0).(storage.PromoSet), args.Get(1).(int64), args.Error(2)
+	return args.Get(0).([]storage.PromoCodes), args.Get(1).([]storage.EarlyPromos), args.Get(2).([]storage.BundlePromos), args.Get(3).(int64), args.Error(4)
 }
 
 func TestEventService_CreateEvent(t *testing.T) {
@@ -133,6 +133,8 @@ func TestEventService_CreateEvent(t *testing.T) {
 						return true
 					}),
 					mock.Anything,
+					mock.Anything,
+					mock.Anything,
 				).Return(int64(100), nil).Once()
 			},
 			wantErr: false,
@@ -179,7 +181,9 @@ func TestEventService_CreateEvent(t *testing.T) {
 					mock.Anything,
 					mock.AnythingOfType("storage.Events"),
 					mock.AnythingOfType("[]storage.Tickets"),
-					mock.AnythingOfType("storage.PromoSet"),
+					mock.AnythingOfType("[]storage.PromoCodes"),
+					mock.AnythingOfType("[]storage.EarlyPromos"),
+					mock.AnythingOfType("[]storage.BundlePromos"),
 				).Return(int64(0), errors.New("db failure")).Once()
 			},
 			wantErr: true,
@@ -190,7 +194,7 @@ func TestEventService_CreateEvent(t *testing.T) {
 			event:   &domain.Event{VenueID: 20, Name: "Panic Sim", StartDate: now.Add(4 * time.Hour)},
 			sectors: makeSectors(),
 			mockSetup: func(m *MockEventRepo) {
-				m.On("CreateEvent", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+				m.On("CreateEvent", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 					Run(func(args mock.Arguments) { panic("unexpected panic") }).
 					Return(int64(0), nil).Once()
 			},
@@ -208,6 +212,8 @@ func TestEventService_CreateEvent(t *testing.T) {
 					mock.Anything,
 					mock.AnythingOfType("storage.Events"),
 					mock.MatchedBy(func(t []storage.Tickets) bool { return len(t) == 0 }),
+					mock.Anything,
+					mock.Anything,
 					mock.Anything,
 				).Return(int64(777), nil).Once()
 			},
@@ -235,7 +241,7 @@ func TestEventService_CreateEvent(t *testing.T) {
 					}
 				}()
 
-				_, err = srv.CreateEvent(context.Background(), tc.actor, tc.event, tc.sectors, domain.PromoSet{})
+				_, err = srv.CreateEvent(context.Background(), tc.actor, tc.event, tc.sectors, nil, nil, nil)
 			}()
 
 			if tc.wantPanic {
@@ -250,7 +256,7 @@ func TestEventService_CreateEvent(t *testing.T) {
 			}
 
 			if (tc.actor.Role != Performer && tc.actor.Role != Admin) || tc.event == nil || (tc.event != nil && tc.event.StartDate.Before(time.Now())) {
-				repo.AssertNotCalled(t, "CreateEvent", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+				repo.AssertNotCalled(t, "CreateEvent", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			}
 
 			repo.AssertExpectations(t)

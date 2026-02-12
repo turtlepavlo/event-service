@@ -27,11 +27,11 @@ func NewRepository(db *gorm.DB, log *zap.Logger) *Repository {
 	}
 }
 
-func (repo *Repository) CreateEvent(ctx context.Context, event Events, tickets []Tickets, promos PromoSet) (int64, error) {
+func (repo *Repository) CreateEvent(ctx context.Context, event Events, tickets []Tickets, promos []PromoCodes, early []EarlyPromos, bundles []BundlePromos) (int64, error) {
 	const op = "Repository.CreateEventWithTicketsAndPromos"
 	tracer := otel.Tracer("internal/repository")
 
-	promoCount := len(promos.Promos) + len(promos.Early) + len(promos.Bundles)
+	promoCount := len(promos) + len(early) + len(bundles)
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
@@ -62,27 +62,27 @@ func (repo *Repository) CreateEvent(ctx context.Context, event Events, tickets [
 				return err
 			}
 		}
-		if len(promos.Promos) > 0 {
-			for i := range promos.Promos {
-				promos.Promos[i].EventID = eventID
+		if len(promos) > 0 {
+			for i := range promos {
+				promos[i].EventID = eventID
 			}
-			if err := tx.WithContext(ctx).CreateInBatches(&promos.Promos, 100).Error; err != nil {
+			if err := tx.WithContext(ctx).CreateInBatches(&promos, 100).Error; err != nil {
 				return err
 			}
 		}
-		if len(promos.Early) > 0 {
-			for i := range promos.Early {
-				promos.Early[i].EventID = eventID
+		if len(early) > 0 {
+			for i := range early {
+				early[i].EventID = eventID
 			}
-			if err := tx.WithContext(ctx).CreateInBatches(&promos.Early, 100).Error; err != nil {
+			if err := tx.WithContext(ctx).CreateInBatches(&early, 100).Error; err != nil {
 				return err
 			}
 		}
-		if len(promos.Bundles) > 0 {
-			for i := range promos.Bundles {
-				promos.Bundles[i].EventID = eventID
+		if len(bundles) > 0 {
+			for i := range bundles {
+				bundles[i].EventID = eventID
 			}
-			if err := tx.WithContext(ctx).CreateInBatches(&promos.Bundles, 100).Error; err != nil {
+			if err := tx.WithContext(ctx).CreateInBatches(&bundles, 100).Error; err != nil {
 				return err
 			}
 		}
@@ -320,11 +320,11 @@ func (r *Repository) ConfirmTicketRefund(ctx context.Context, ticketID int64) er
 	return nil
 }
 
-func (repo *Repository) AddPromos(ctx context.Context, promos PromoSet) (PromoIDs, error) {
+func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, early []EarlyPromos, bundles []BundlePromos) ([]int64, []int64, []int64, error) {
 	const op = "Repository.AddPromos"
 	tracer := otel.Tracer("internal/repository")
 
-	promoCount := len(promos.Promos) + len(promos.Early) + len(promos.Bundles)
+	promoCount := len(promos) + len(early) + len(bundles)
 	ctx, span := tracer.Start(ctx, op,
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
@@ -335,24 +335,23 @@ func (repo *Repository) AddPromos(ctx context.Context, promos PromoSet) (PromoID
 	defer span.End()
 
 	if promoCount == 0 {
-		return PromoIDs{}, nil
+		return nil, nil, nil, nil
 	}
 
-	var ids PromoIDs
 	err := repo.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		tx = tx.Session(&gorm.Session{SkipDefaultTransaction: true})
-		if len(promos.Promos) > 0 {
-			if err := tx.WithContext(ctx).CreateInBatches(&promos.Promos, 100).Error; err != nil {
+		if len(promos) > 0 {
+			if err := tx.WithContext(ctx).CreateInBatches(&promos, 100).Error; err != nil {
 				return err
 			}
 		}
-		if len(promos.Early) > 0 {
-			if err := tx.WithContext(ctx).CreateInBatches(&promos.Early, 100).Error; err != nil {
+		if len(early) > 0 {
+			if err := tx.WithContext(ctx).CreateInBatches(&early, 100).Error; err != nil {
 				return err
 			}
 		}
-		if len(promos.Bundles) > 0 {
-			if err := tx.WithContext(ctx).CreateInBatches(&promos.Bundles, 100).Error; err != nil {
+		if len(bundles) > 0 {
+			if err := tx.WithContext(ctx).CreateInBatches(&bundles, 100).Error; err != nil {
 				return err
 			}
 		}
@@ -362,33 +361,36 @@ func (repo *Repository) AddPromos(ctx context.Context, promos PromoSet) (PromoID
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "insert failed")
 		telemetry.WithTrace(ctx, repo.log).Error("failed to add promos", zap.Error(err))
-		return PromoIDs{}, err
+		return nil, nil, nil, err
 	}
 
-	if len(promos.Promos) > 0 {
-		ids.Promos = make([]int64, len(promos.Promos))
-		for i := range promos.Promos {
-			ids.Promos[i] = promos.Promos[i].ID
+	var promoIDs []int64
+	var earlyIDs []int64
+	var bundleIDs []int64
+	if len(promos) > 0 {
+		promoIDs = make([]int64, len(promos))
+		for i := range promos {
+			promoIDs[i] = promos[i].ID
 		}
 	}
-	if len(promos.Early) > 0 {
-		ids.Early = make([]int64, len(promos.Early))
-		for i := range promos.Early {
-			ids.Early[i] = promos.Early[i].ID
+	if len(early) > 0 {
+		earlyIDs = make([]int64, len(early))
+		for i := range early {
+			earlyIDs[i] = early[i].ID
 		}
 	}
-	if len(promos.Bundles) > 0 {
-		ids.Bundles = make([]int64, len(promos.Bundles))
-		for i := range promos.Bundles {
-			ids.Bundles[i] = promos.Bundles[i].ID
+	if len(bundles) > 0 {
+		bundleIDs = make([]int64, len(bundles))
+		for i := range bundles {
+			bundleIDs[i] = bundles[i].ID
 		}
 	}
 
 	telemetry.WithTrace(ctx, repo.log).Info("promos added successfully", zap.Int("count", promoCount))
-	return ids, nil
+	return promoIDs, earlyIDs, bundleIDs, nil
 }
 
-func (repo *Repository) GetPromos(ctx context.Context, filter PromoFilter) (PromoSet, int64, error) {
+func (repo *Repository) GetPromos(ctx context.Context, eventID int64, limit int64, offset int64) ([]PromoCodes, []EarlyPromos, []BundlePromos, int64, error) {
 	const op = "Repository.GetPromos"
 	tracer := otel.Tracer("internal/repository")
 
@@ -396,83 +398,85 @@ func (repo *Repository) GetPromos(ctx context.Context, filter PromoFilter) (Prom
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
 			attribute.String("db.operation", "SELECT"),
-			attribute.Int64("filter_event_id", filter.EventID),
+			attribute.Int64("filter_event_id", eventID),
 		),
 	)
 	defer span.End()
 
-	var promos PromoSet
+	var promos []PromoCodes
+	var early []EarlyPromos
+	var bundles []BundlePromos
 	var total int64
 
 	query := repo.db.WithContext(ctx).Model(&PromoCodes{})
-	if filter.EventID != 0 {
-		query = query.Where("event_id = ?", filter.EventID)
+	if eventID != 0 {
+		query = query.Where("event_id = ?", eventID)
 	}
 
 	var count int64
 	if err := query.Count(&count).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "count failed")
-		return PromoSet{}, 0, err
+		return nil, nil, nil, 0, err
 	}
 
 	total += count
 	err := query.
-		Limit(int(filter.Limit)).
-		Offset(int(filter.Offset)).
+		Limit(int(limit)).
+		Offset(int(offset)).
 		Order("id DESC").
-		Find(&promos.Promos).Error
+		Find(&promos).Error
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "select failed")
 		telemetry.WithTrace(ctx, repo.log).Error("failed to get promo codes", zap.Error(err))
-		return PromoSet{}, 0, err
+		return nil, nil, nil, 0, err
 	}
 
 	query = repo.db.WithContext(ctx).Model(&EarlyPromos{})
-	if filter.EventID != 0 {
-		query = query.Where("event_id = ?", filter.EventID)
+	if eventID != 0 {
+		query = query.Where("event_id = ?", eventID)
 	}
 	if err := query.Count(&count).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "count failed")
-		return PromoSet{}, 0, err
+		return nil, nil, nil, 0, err
 	}
 	total += count
 	err = query.
-		Limit(int(filter.Limit)).
-		Offset(int(filter.Offset)).
+		Limit(int(limit)).
+		Offset(int(offset)).
 		Order("id DESC").
-		Find(&promos.Early).Error
+		Find(&early).Error
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "select failed")
 		telemetry.WithTrace(ctx, repo.log).Error("failed to get early promos", zap.Error(err))
-		return PromoSet{}, 0, err
+		return nil, nil, nil, 0, err
 	}
 
 	query = repo.db.WithContext(ctx).Model(&BundlePromos{})
-	if filter.EventID != 0 {
-		query = query.Where("event_id = ?", filter.EventID)
+	if eventID != 0 {
+		query = query.Where("event_id = ?", eventID)
 	}
 	if err := query.Count(&count).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "count failed")
-		return PromoSet{}, 0, err
+		return nil, nil, nil, 0, err
 	}
 	total += count
 	err = query.
-		Limit(int(filter.Limit)).
-		Offset(int(filter.Offset)).
+		Limit(int(limit)).
+		Offset(int(offset)).
 		Order("id DESC").
-		Find(&promos.Bundles).Error
+		Find(&bundles).Error
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "select failed")
 		telemetry.WithTrace(ctx, repo.log).Error("failed to get bundle promos", zap.Error(err))
-		return PromoSet{}, 0, err
+		return nil, nil, nil, 0, err
 	}
 
-	span.SetAttributes(attribute.Int("result_count", len(promos.Promos)+len(promos.Early)+len(promos.Bundles)))
-	return promos, total, nil
+	span.SetAttributes(attribute.Int("result_count", len(promos)+len(early)+len(bundles)))
+	return promos, early, bundles, total, nil
 }

@@ -59,17 +59,15 @@ func TestRepository_CreateEvent(t *testing.T) {
 			{VenueID: 20, SectorName: "A", RowNumber: 1, SeatNumber: 2, Price: 1000},
 		}
 
-		promos := PromoSet{
-			Promos: []PromoCodes{
-				{Code: "PROMO1", Type: "fixed", Value: 100},
-				{Code: "PROMO2", Type: "percent", Value: 10},
-			},
-			Early: []EarlyPromos{
-				{Code: "EARLY1", Type: "percent", Value: 15, ValidUntil: now.Add(48 * time.Hour)},
-			},
-			Bundles: []BundlePromos{
-				{Code: "B2G1", BuyCount: 2, GetCount: 1},
-			},
+		promos := []PromoCodes{
+			{Code: "PROMO1", Type: "fixed", Value: 100},
+			{Code: "PROMO2", Type: "percent", Value: 10},
+		}
+		early := []EarlyPromos{
+			{Code: "EARLY1", Type: "percent", Value: 15, ValidUntil: now.Add(48 * time.Hour)},
+		}
+		bundles := []BundlePromos{
+			{Code: "B2G1", BuyCount: 2, GetCount: 1},
 		}
 
 		mock.ExpectBegin()
@@ -101,7 +99,7 @@ func TestRepository_CreateEvent(t *testing.T) {
 
 		mock.ExpectCommit()
 
-		id, err := repo.CreateEvent(ctx, ev, tickets, promos)
+		id, err := repo.CreateEvent(ctx, ev, tickets, promos, early, bundles)
 		require.NoError(t, err)
 		require.Equal(t, int64(101), id)
 
@@ -120,7 +118,7 @@ func TestRepository_CreateEvent(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(202)))
 		mock.ExpectCommit()
 
-		id, err := repo.CreateEvent(ctx, ev, nil, PromoSet{})
+		id, err := repo.CreateEvent(ctx, ev, nil, nil, nil, nil)
 		require.NoError(t, err)
 		require.Equal(t, int64(202), id)
 	})
@@ -137,7 +135,7 @@ func TestRepository_CreateEvent(t *testing.T) {
 			WillReturnError(errors.New("insert failed"))
 		mock.ExpectRollback()
 
-		id, err := repo.CreateEvent(ctx, ev, nil, PromoSet{})
+		id, err := repo.CreateEvent(ctx, ev, nil, nil, nil, nil)
 		require.Error(t, err)
 		require.Equal(t, int64(0), id)
 	})
@@ -333,16 +331,14 @@ func TestRepository_AddPromos(t *testing.T) {
 		defer cleanup()
 
 		ctx := context.Background()
-		promos := PromoSet{
-			Promos: []PromoCodes{
-				{Code: "A", Type: "fix", Value: 50},
-			},
-			Early: []EarlyPromos{
-				{Code: "E1", Type: "perc", Value: 10, ValidUntil: time.Now().Add(24 * time.Hour)},
-			},
-			Bundles: []BundlePromos{
-				{Code: "B2G1", BuyCount: 2, GetCount: 1},
-			},
+		promos := []PromoCodes{
+			{Code: "A", Type: "fix", Value: 50},
+		}
+		early := []EarlyPromos{
+			{Code: "E1", Type: "perc", Value: 10, ValidUntil: time.Now().Add(24 * time.Hour)},
+		}
+		bundles := []BundlePromos{
+			{Code: "B2G1", BuyCount: 2, GetCount: 1},
 		}
 
 		mock.ExpectBegin()
@@ -354,11 +350,11 @@ func TestRepository_AddPromos(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
 		mock.ExpectCommit()
 
-		ids, err := repo.AddPromos(ctx, promos)
+		promoIDs, earlyIDs, bundleIDs, err := repo.AddPromos(ctx, promos, early, bundles)
 		require.NoError(t, err)
-		require.Len(t, ids.Promos, 1)
-		require.Len(t, ids.Early, 1)
-		require.Len(t, ids.Bundles, 1)
+		require.Len(t, promoIDs, 1)
+		require.Len(t, earlyIDs, 1)
+		require.Len(t, bundleIDs, 1)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -369,16 +365,14 @@ func TestRepository_GetPromos(t *testing.T) {
 		defer cleanup()
 
 		ctx := context.Background()
-		filter := PromoFilter{
-			EventID: 100,
-			Limit:   10,
-			Offset:  0,
-		}
+		eventID := int64(100)
+		limit := int64(10)
+		offset := int64(0)
 
 		now := time.Now()
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo_codes" WHERE event_id = $1`)).
-			WithArgs(filter.EventID).
+			WithArgs(eventID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 
 		columns := []string{
@@ -387,13 +381,13 @@ func TestRepository_GetPromos(t *testing.T) {
 		}
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "promo_codes" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
-			WithArgs(filter.EventID, filter.Limit).
+			WithArgs(eventID, limit).
 			WillReturnRows(sqlmock.NewRows(columns).
 				AddRow(1, 100, "TEST1", "fixed", 100.0, "VIP", now).
 				AddRow(2, 100, "TEST2", "percent", 10.0, "", now))
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "early_promos" WHERE event_id = $1`)).
-			WithArgs(filter.EventID).
+			WithArgs(eventID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 		earlyColumns := []string{
@@ -402,12 +396,12 @@ func TestRepository_GetPromos(t *testing.T) {
 		}
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "early_promos" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
-			WithArgs(filter.EventID, filter.Limit).
+			WithArgs(eventID, limit).
 			WillReturnRows(sqlmock.NewRows(earlyColumns).
 				AddRow(3, 100, "EARLY1", "percent", 15.0, "VIP", now.Add(time.Hour), now))
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "bundle_promos" WHERE event_id = $1`)).
-			WithArgs(filter.EventID).
+			WithArgs(eventID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 		bundleColumns := []string{
@@ -416,17 +410,17 @@ func TestRepository_GetPromos(t *testing.T) {
 		}
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bundle_promos" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
-			WithArgs(filter.EventID, filter.Limit).
+			WithArgs(eventID, limit).
 			WillReturnRows(sqlmock.NewRows(bundleColumns).
 				AddRow(4, 100, "B2G1", "VIP", 2, 1, now))
 
-		list, total, err := repo.GetPromos(ctx, filter)
+		promos, early, bundles, total, err := repo.GetPromos(ctx, eventID, limit, offset)
 		require.NoError(t, err)
 		require.Equal(t, int64(4), total)
-		require.Len(t, list.Promos, 2)
-		require.Len(t, list.Early, 1)
-		require.Len(t, list.Bundles, 1)
-		require.Equal(t, "TEST1", list.Promos[0].Code)
+		require.Len(t, promos, 2)
+		require.Len(t, early, 1)
+		require.Len(t, bundles, 1)
+		require.Equal(t, "TEST1", promos[0].Code)
 
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -435,12 +429,12 @@ func TestRepository_GetPromos(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
 
-		filter := PromoFilter{EventID: 100}
+		eventID := int64(100)
 
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo_codes"`)).
 			WillReturnError(errors.New("count failed"))
 
-		_, _, err := repo.GetPromos(context.Background(), filter)
+		_, _, _, _, err := repo.GetPromos(context.Background(), eventID, 0, 0)
 		require.Error(t, err)
 	})
 }

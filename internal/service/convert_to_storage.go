@@ -121,22 +121,6 @@ func (c converte) ToStorageBundles(domains []domain.Bundle) []storage.BundleProm
 	return res
 }
 
-func (c converte) ToStoragePromoSet(domains domain.PromoSet) storage.PromoSet {
-	return storage.PromoSet{
-		Promos:  c.ToStoragePromos(domains.Promos),
-		Early:   c.ToStorageEarly(domains.Early),
-		Bundles: c.ToStorageBundles(domains.Bundles),
-	}
-}
-
-func (c converte) ToStoragePromoFilter(d domain.PromoFilter) storage.PromoFilter {
-	return storage.PromoFilter{
-		EventID: d.EventID,
-		Limit:   d.Limit,
-		Offset:  d.Offset,
-	}
-}
-
 func (c converte) ToStorageTicketTransfer(d domain.TicketTransfer) storage.TicketTransfer {
 	return storage.TicketTransfer{
 		TicketID:   d.TicketID,
@@ -198,20 +182,4 @@ func (c converte) ToDomainBundles(st []storage.BundlePromos) []domain.Bundle {
 		}
 	}
 	return res
-}
-
-func (c converte) ToDomainPromoSet(st storage.PromoSet) domain.PromoSet {
-	return domain.PromoSet{
-		Promos:  c.ToDomainPromos(st.Promos),
-		Early:   c.ToDomainEarly(st.Early),
-		Bundles: c.ToDomainBundles(st.Bundles),
-	}
-}
-
-func (c converte) ToDomainPromoIDs(st storage.PromoIDs) domain.PromoIDs {
-	return domain.PromoIDs{
-		Promos:  st.Promos,
-		Early:   st.Early,
-		Bundles: st.Bundles,
-	}
 }

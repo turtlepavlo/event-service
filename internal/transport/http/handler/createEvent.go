@@ -49,8 +49,10 @@ func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 
 	event := h.reqConv.ToDomainCreateEvent(request)
 	sectors := h.reqConv.ToDomainTicketSectors(request.Constructor)
-	promoSet := h.reqConv.ToDomainPromoSet(0, request.Promos, request.Early, request.Bundles)
-	eventID, err := h.srv.CreateEvent(ctx, actor, event, sectors, promoSet)
+	promos := h.reqConv.ToDomainPromos(request.Promos, 0)
+	early := h.reqConv.ToDomainEarlyList(request.Early, 0)
+	bundles := h.reqConv.ToDomainBundles(request.Bundles, 0)
+	eventID, err := h.srv.CreateEvent(ctx, actor, event, sectors, promos, early, bundles)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "service create failed")

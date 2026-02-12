@@ -101,20 +101,3 @@ func (c *RequestConverter) ToDomainBundles(dtos []Bundle, eventID int64) []domai
 	}
 	return result
 }
-
-func (c *RequestConverter) ToDomainPromoSet(eventID int64, promos []Promo, early []Early, bundles []Bundle) domain.PromoSet {
-	return domain.PromoSet{
-		EventID: eventID,
-		Promos:  c.ToDomainPromos(promos, eventID),
-		Early:   c.ToDomainEarlyList(early, eventID),
-		Bundles: c.ToDomainBundles(bundles, eventID),
-	}
-}
-
-func (c *RequestConverter) ToDomainPromoFilter(req MyPromosReq) domain.PromoFilter {
-	return domain.PromoFilter{
-		EventID: req.EventID,
-		Limit:   req.Limit,
-		Offset:  req.Offset,
-	}
-}

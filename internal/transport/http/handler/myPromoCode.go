@@ -47,8 +47,7 @@ func (h *Handler) MyPromos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filter := h.reqConv.ToDomainPromoFilter(request)
-	promos, _, err := h.srv.GetPromos(ctx, actor, filter)
+	promos, early, bundles, _, err := h.srv.GetPromos(ctx, actor, request.EventID, request.Limit, request.Offset)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "service get promos failed")
@@ -57,7 +56,7 @@ func (h *Handler) MyPromos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := h.respConv.ToRespMyPromos(promos)
+	response := h.respConv.ToRespMyPromos(promos, early, bundles)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {

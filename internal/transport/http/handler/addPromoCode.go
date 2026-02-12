@@ -47,8 +47,10 @@ func (h *Handler) AddPromos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	promos := h.reqConv.ToDomainPromoSet(request.EventID, request.Promos, request.Early, request.Bundles)
-	ids, err := h.srv.AddPromos(ctx, actor, promos)
+	promos := h.reqConv.ToDomainPromos(request.Promos, request.EventID)
+	early := h.reqConv.ToDomainEarlyList(request.Early, request.EventID)
+	bundles := h.reqConv.ToDomainBundles(request.Bundles, request.EventID)
+	promoIDs, earlyIDs, bundleIDs, err := h.srv.AddPromos(ctx, actor, request.EventID, promos, early, bundles)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "service add promos failed")
@@ -59,7 +61,7 @@ func (h *Handler) AddPromos(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	response := h.respConv.ToRespAddPromos(ids)
+	response := h.respConv.ToRespAddPromos(promoIDs, earlyIDs, bundleIDs)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "encode failed")

@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, promos domain.PromoSet) (domain.PromoIDs, error) {
+func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, eventID int64, promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) ([]int64, []int64, []int64, error) {
 	tracer := otel.Tracer("/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.AddPromos")
 	defer span.End()
@@ -27,11 +27,10 @@ func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, 
 			zap.Int64("user_id", actor.ID),
 			zap.String("user_role", actor.Role),
 		)
-		return domain.PromoIDs{}, err
+		return nil, nil, nil, err
 	}
 
-	eventID := promos.EventID
-	promoCount := len(promos.Promos) + len(promos.Early) + len(promos.Bundles)
+	promoCount := len(promos) + len(early) + len(bundles)
 	span.SetAttributes(
 		attribute.Int64("event_id", eventID),
 		attribute.Int("promos_count", promoCount),
@@ -42,7 +41,7 @@ func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, 
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch event owner")
 		log.Error("failed to fetch event owner", zap.Error(err))
-		return domain.PromoIDs{}, err
+		return nil, nil, nil, err
 	}
 
 	if ownerID != actor.ID {
@@ -53,16 +52,28 @@ func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, 
 			zap.Int64("actor_id", actor.ID),
 			zap.Int64("owner_id", ownerID),
 		)
-		return domain.PromoIDs{}, err
+		return nil, nil, nil, err
 	}
 
-	repoPromos := srv.conv.ToStoragePromoSet(promos)
-	ids, err := srv.repo.AddPromos(ctx, repoPromos)
+	for i := range promos {
+		promos[i].EventID = eventID
+	}
+	for i := range early {
+		early[i].EventID = eventID
+	}
+	for i := range bundles {
+		bundles[i].EventID = eventID
+	}
+
+	repoPromos := srv.conv.ToStoragePromos(promos)
+	repoEarly := srv.conv.ToStorageEarly(early)
+	repoBundles := srv.conv.ToStorageBundles(bundles)
+	promoIDs, earlyIDs, bundleIDs, err := srv.repo.AddPromos(ctx, repoPromos, repoEarly, repoBundles)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to add promos")
 		log.Error("failed to add promos", zap.Error(err))
-		return domain.PromoIDs{}, err
+		return nil, nil, nil, err
 	}
 
 	log.Info("promos added successfully",
@@ -70,5 +81,5 @@ func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, 
 		zap.Int("count", promoCount),
 	)
 
-	return srv.conv.ToDomainPromoIDs(ids), nil
+	return promoIDs, earlyIDs, bundleIDs, nil
 }
