@@ -181,9 +181,9 @@ func TestEventService_CreateEvent(t *testing.T) {
 					mock.Anything,
 					mock.AnythingOfType("storage.Events"),
 					mock.AnythingOfType("[]storage.Tickets"),
-					mock.AnythingOfType("[]storage.PromoCodes"),
-					mock.AnythingOfType("[]storage.EarlyPromos"),
-					mock.AnythingOfType("[]storage.BundlePromos"),
+					mock.AnythingOfType("[]storage.Promo"),
+					mock.AnythingOfType("[]storage.Early"),
+					mock.AnythingOfType("[]storage.Bundle"),
 				).Return(int64(0), errors.New("db failure")).Once()
 			},
 			wantErr: true,

@@ -13,6 +13,7 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"gorm.io/gorm/schema"
 )
 
 func newMockedRepo(t *testing.T) (*Repository, sqlmock.Sqlmock, func()) {
@@ -25,7 +26,8 @@ func newMockedRepo(t *testing.T) (*Repository, sqlmock.Sqlmock, func()) {
 		Conn:                 sqlDB,
 		PreferSimpleProtocol: true,
 	}), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
+		Logger:         logger.Default.LogMode(logger.Silent),
+		NamingStrategy: schema.NamingStrategy{SingularTable: true},
 	})
 	require.NoError(t, err)
 
