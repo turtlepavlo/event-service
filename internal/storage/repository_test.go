@@ -84,15 +84,15 @@ func TestRepository_CreateEvent(t *testing.T) {
 				sqlmock.NewRows([]string{"id"}).AddRow(1).AddRow(2),
 			)
 
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo_codes"`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo"`)).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"id"}).AddRow(1).AddRow(2),
 			)
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early_promos"`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early"`)).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"id"}).AddRow(3),
 			)
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bundle_promos"`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bundle"`)).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"id"}).AddRow(4),
 			)
@@ -342,11 +342,11 @@ func TestRepository_AddPromos(t *testing.T) {
 		}
 
 		mock.ExpectBegin()
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo_codes"`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo"`)).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early_promos"`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early"`)).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(2))
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bundle_promos"`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bundle"`)).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
 		mock.ExpectCommit()
 
@@ -371,7 +371,7 @@ func TestRepository_GetPromos(t *testing.T) {
 
 		now := time.Now()
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo_codes" WHERE event_id = $1`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo" WHERE event_id = $1`)).
 			WithArgs(eventID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 
@@ -380,13 +380,13 @@ func TestRepository_GetPromos(t *testing.T) {
 			"sector_name", "created_at",
 		}
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "promo_codes" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "promo" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
 			WithArgs(eventID, limit).
 			WillReturnRows(sqlmock.NewRows(columns).
 				AddRow(1, 100, "TEST1", "fixed", 100.0, "VIP", now).
 				AddRow(2, 100, "TEST2", "percent", 10.0, "", now))
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "early_promos" WHERE event_id = $1`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "early" WHERE event_id = $1`)).
 			WithArgs(eventID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
@@ -395,12 +395,12 @@ func TestRepository_GetPromos(t *testing.T) {
 			"sector_name", "valid_until", "created_at",
 		}
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "early_promos" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "early" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
 			WithArgs(eventID, limit).
 			WillReturnRows(sqlmock.NewRows(earlyColumns).
 				AddRow(3, 100, "EARLY1", "percent", 15.0, "VIP", now.Add(time.Hour), now))
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "bundle_promos" WHERE event_id = $1`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "bundle" WHERE event_id = $1`)).
 			WithArgs(eventID).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
@@ -409,7 +409,7 @@ func TestRepository_GetPromos(t *testing.T) {
 			"bundle_buy_count", "bundle_get_count", "created_at",
 		}
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bundle_promos" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bundle" WHERE event_id = $1 ORDER BY id DESC LIMIT $2`)).
 			WithArgs(eventID, limit).
 			WillReturnRows(sqlmock.NewRows(bundleColumns).
 				AddRow(4, 100, "B2G1", "VIP", 2, 1, now))
@@ -431,7 +431,7 @@ func TestRepository_GetPromos(t *testing.T) {
 
 		eventID := int64(100)
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo_codes"`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo"`)).
 			WillReturnError(errors.New("count failed"))
 
 		_, _, _, _, err := repo.GetPromos(context.Background(), eventID, 0, 0)

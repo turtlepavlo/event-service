@@ -48,6 +48,10 @@ type PromoCodes struct {
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
 }
 
+func (PromoCodes) TableName() string {
+	return "promo"
+}
+
 type EarlyPromos struct {
 	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
 	EventID    int64     `gorm:"column:event_id;not null"`
@@ -59,6 +63,10 @@ type EarlyPromos struct {
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
 }
 
+func (EarlyPromos) TableName() string {
+	return "early"
+}
+
 type BundlePromos struct {
 	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
 	EventID    int64     `gorm:"column:event_id;not null"`
@@ -67,4 +75,8 @@ type BundlePromos struct {
 	BuyCount   int64     `gorm:"column:bundle_buy_count;not null"`
 	GetCount   int64     `gorm:"column:bundle_get_count;not null"`
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
+}
+
+func (BundlePromos) TableName() string {
+	return "bundle"
 }

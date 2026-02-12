@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS tickets (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS promo_codes (
+CREATE TABLE IF NOT EXISTS promo (
     id BIGSERIAL PRIMARY KEY,
     event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     code VARCHAR(100) NOT NULL,
@@ -32,10 +32,10 @@ CREATE TABLE IF NOT EXISTS promo_codes (
     value DOUBLE PRECISION NOT NULL,
     sector_name VARCHAR(100),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_event_promo_code UNIQUE (event_id, code)
+    CONSTRAINT uq_event_promo UNIQUE (event_id, code)
 );
 
-CREATE TABLE IF NOT EXISTS early_promos (
+CREATE TABLE IF NOT EXISTS early (
     id BIGSERIAL PRIMARY KEY,
     event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     code VARCHAR(100) NOT NULL,
@@ -44,10 +44,10 @@ CREATE TABLE IF NOT EXISTS early_promos (
     sector_name VARCHAR(100),
     valid_until TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_event_early_promo UNIQUE (event_id, code)
+    CONSTRAINT uq_event_early UNIQUE (event_id, code)
 );
 
-CREATE TABLE IF NOT EXISTS bundle_promos (
+CREATE TABLE IF NOT EXISTS bundle (
     id BIGSERIAL PRIMARY KEY,
     event_id BIGINT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     code VARCHAR(100) NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS bundle_promos (
     bundle_buy_count BIGINT NOT NULL,
     bundle_get_count BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_event_bundle_promo UNIQUE (event_id, code)
+    CONSTRAINT uq_event_bundle UNIQUE (event_id, code)
 );
 
 CREATE INDEX IF NOT EXISTS idx_tickets_event_status ON tickets(event_id, status);
