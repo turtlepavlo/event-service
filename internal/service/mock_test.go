@@ -18,7 +18,7 @@ type MockEventRepo struct {
 	mock.Mock
 }
 
-func (m *MockEventRepo) CreateEvent(ctx context.Context, e storage.Events, t []storage.Tickets, p []storage.PromoCodes, early []storage.EarlyPromos, bundles []storage.BundlePromos) (int64, error) {
+func (m *MockEventRepo) CreateEvent(ctx context.Context, e storage.Events, t []storage.Tickets, p []storage.Promo, early []storage.Early, bundles []storage.Bundle) (int64, error) {
 	args := m.Called(ctx, e, t, p, early, bundles)
 	if args.Get(0) == nil {
 		return 0, args.Error(1)
@@ -60,7 +60,7 @@ func (m *MockEventRepo) ConfirmTicketRefund(ctx context.Context, ticketID int64)
 	return args.Error(0)
 }
 
-func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.PromoCodes, early []storage.EarlyPromos, bundles []storage.BundlePromos) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
+func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.Promo, early []storage.Early, bundles []storage.Bundle) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
 	args := m.Called(ctx, promos, early, bundles)
 	if args.Get(0) == nil {
 		return nil, nil, nil, args.Error(3)
@@ -68,12 +68,12 @@ func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.PromoCod
 	return args.Get(0).([]int64), args.Get(1).([]int64), args.Get(2).([]int64), args.Error(3)
 }
 
-func (m *MockEventRepo) GetPromos(ctx context.Context, eventID, limit, offset int64) ([]storage.PromoCodes, []storage.EarlyPromos, []storage.BundlePromos, int64, error) {
+func (m *MockEventRepo) GetPromos(ctx context.Context, eventID, limit, offset int64) ([]storage.Promo, []storage.Early, []storage.Bundle, int64, error) {
 	args := m.Called(ctx, eventID, limit, offset)
 	if args.Get(0) == nil {
 		return nil, nil, nil, 0, args.Error(4)
 	}
-	return args.Get(0).([]storage.PromoCodes), args.Get(1).([]storage.EarlyPromos), args.Get(2).([]storage.BundlePromos), args.Get(3).(int64), args.Error(4)
+	return args.Get(0).([]storage.Promo), args.Get(1).([]storage.Early), args.Get(2).([]storage.Bundle), args.Get(3).(int64), args.Error(4)
 }
 
 func TestEventService_CreateEvent(t *testing.T) {

@@ -59,14 +59,14 @@ func TestRepository_CreateEvent(t *testing.T) {
 			{VenueID: 20, SectorName: "A", RowNumber: 1, SeatNumber: 2, Price: 1000},
 		}
 
-		promos := []PromoCodes{
+		promos := []Promo{
 			{Code: "PROMO1", Type: "fixed", Value: 100},
 			{Code: "PROMO2", Type: "percent", Value: 10},
 		}
-		early := []EarlyPromos{
+		early := []Early{
 			{Code: "EARLY1", Type: "percent", Value: 15, ValidUntil: now.Add(48 * time.Hour)},
 		}
-		bundles := []BundlePromos{
+		bundles := []Bundle{
 			{Code: "B2G1", BuyCount: 2, GetCount: 1},
 		}
 
@@ -331,13 +331,13 @@ func TestRepository_AddPromos(t *testing.T) {
 		defer cleanup()
 
 		ctx := context.Background()
-		promos := []PromoCodes{
+		promos := []Promo{
 			{Code: "A", Type: "fix", Value: 50},
 		}
-		early := []EarlyPromos{
+		early := []Early{
 			{Code: "E1", Type: "perc", Value: 10, ValidUntil: time.Now().Add(24 * time.Hour)},
 		}
-		bundles := []BundlePromos{
+		bundles := []Bundle{
 			{Code: "B2G1", BuyCount: 2, GetCount: 1},
 		}
 

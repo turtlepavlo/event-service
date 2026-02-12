@@ -66,13 +66,13 @@ func (c converte) ToStorageEvent(d *domain.Event) storage.Events {
 	}
 }
 
-func (c converte) ToStoragePromos(domains []domain.Promo) []storage.PromoCodes {
+func (c converte) ToStoragePromos(domains []domain.Promo) []storage.Promo {
 	if len(domains) == 0 {
 		return nil
 	}
-	res := make([]storage.PromoCodes, len(domains))
+	res := make([]storage.Promo, len(domains))
 	for i := range domains {
-		res[i] = storage.PromoCodes{
+		res[i] = storage.Promo{
 			ID:         domains[i].ID,
 			EventID:    domains[i].EventID,
 			Code:       domains[i].Code,
@@ -84,13 +84,13 @@ func (c converte) ToStoragePromos(domains []domain.Promo) []storage.PromoCodes {
 	return res
 }
 
-func (c converte) ToStorageEarly(domains []domain.Early) []storage.EarlyPromos {
+func (c converte) ToStorageEarly(domains []domain.Early) []storage.Early {
 	if len(domains) == 0 {
 		return nil
 	}
-	res := make([]storage.EarlyPromos, len(domains))
+	res := make([]storage.Early, len(domains))
 	for i := range domains {
-		res[i] = storage.EarlyPromos{
+		res[i] = storage.Early{
 			ID:         domains[i].ID,
 			EventID:    domains[i].EventID,
 			Code:       domains[i].Code,
@@ -103,13 +103,13 @@ func (c converte) ToStorageEarly(domains []domain.Early) []storage.EarlyPromos {
 	return res
 }
 
-func (c converte) ToStorageBundles(domains []domain.Bundle) []storage.BundlePromos {
+func (c converte) ToStorageBundles(domains []domain.Bundle) []storage.Bundle {
 	if len(domains) == 0 {
 		return nil
 	}
-	res := make([]storage.BundlePromos, len(domains))
+	res := make([]storage.Bundle, len(domains))
 	for i := range domains {
-		res[i] = storage.BundlePromos{
+		res[i] = storage.Bundle{
 			ID:         domains[i].ID,
 			EventID:    domains[i].EventID,
 			Code:       domains[i].Code,
@@ -129,7 +129,7 @@ func (c converte) ToStorageTicketTransfer(d domain.TicketTransfer) storage.Ticke
 	}
 }
 
-func (c converte) ToDomainPromos(st []storage.PromoCodes) []domain.Promo {
+func (c converte) ToDomainPromos(st []storage.Promo) []domain.Promo {
 	if len(st) == 0 {
 		return []domain.Promo{}
 	}
@@ -147,7 +147,7 @@ func (c converte) ToDomainPromos(st []storage.PromoCodes) []domain.Promo {
 	return res
 }
 
-func (c converte) ToDomainEarly(st []storage.EarlyPromos) []domain.Early {
+func (c converte) ToDomainEarly(st []storage.Early) []domain.Early {
 	if len(st) == 0 {
 		return []domain.Early{}
 	}
@@ -166,7 +166,7 @@ func (c converte) ToDomainEarly(st []storage.EarlyPromos) []domain.Early {
 	return res
 }
 
-func (c converte) ToDomainBundles(st []storage.BundlePromos) []domain.Bundle {
+func (c converte) ToDomainBundles(st []storage.Bundle) []domain.Bundle {
 	if len(st) == 0 {
 		return []domain.Bundle{}
 	}

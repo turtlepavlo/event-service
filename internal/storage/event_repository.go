@@ -27,7 +27,7 @@ func NewRepository(db *gorm.DB, log *zap.Logger) *Repository {
 	}
 }
 
-func (repo *Repository) CreateEvent(ctx context.Context, event Events, tickets []Tickets, promos []PromoCodes, early []EarlyPromos, bundles []BundlePromos) (int64, error) {
+func (repo *Repository) CreateEvent(ctx context.Context, event Events, tickets []Tickets, promos []Promo, early []Early, bundles []Bundle) (int64, error) {
 	const op = "Repository.CreateEventWithTicketsAndPromos"
 	tracer := otel.Tracer("internal/repository")
 
@@ -320,7 +320,7 @@ func (r *Repository) ConfirmTicketRefund(ctx context.Context, ticketID int64) er
 	return nil
 }
 
-func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, early []EarlyPromos, bundles []BundlePromos) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
+func (repo *Repository) AddPromos(ctx context.Context, promos []Promo, early []Early, bundles []Bundle) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
 	const op = "Repository.AddPromos"
 	tracer := otel.Tracer("internal/repository")
 
@@ -387,7 +387,7 @@ func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, earl
 	return promoIDs, earlyIDs, bundleIDs, nil
 }
 
-func (repo *Repository) GetPromos(ctx context.Context, eventID, limit, offset int64) ([]PromoCodes, []EarlyPromos, []BundlePromos, int64, error) {
+func (repo *Repository) GetPromos(ctx context.Context, eventID, limit, offset int64) ([]Promo, []Early, []Bundle, int64, error) {
 	const op = "Repository.GetPromos"
 	tracer := otel.Tracer("internal/repository")
 
@@ -400,12 +400,12 @@ func (repo *Repository) GetPromos(ctx context.Context, eventID, limit, offset in
 	)
 	defer span.End()
 
-	var promos []PromoCodes
-	var early []EarlyPromos
-	var bundles []BundlePromos
+	var promos []Promo
+	var early []Early
+	var bundles []Bundle
 	var total int64
 
-	query := repo.db.WithContext(ctx).Model(&PromoCodes{})
+	query := repo.db.WithContext(ctx).Model(&Promo{})
 	if eventID != 0 {
 		query = query.Where("event_id = ?", eventID)
 	}
@@ -430,7 +430,7 @@ func (repo *Repository) GetPromos(ctx context.Context, eventID, limit, offset in
 		return nil, nil, nil, 0, err
 	}
 
-	query = repo.db.WithContext(ctx).Model(&EarlyPromos{})
+	query = repo.db.WithContext(ctx).Model(&Early{})
 	if eventID != 0 {
 		query = query.Where("event_id = ?", eventID)
 	}
@@ -452,7 +452,7 @@ func (repo *Repository) GetPromos(ctx context.Context, eventID, limit, offset in
 		return nil, nil, nil, 0, err
 	}
 
-	query = repo.db.WithContext(ctx).Model(&BundlePromos{})
+	query = repo.db.WithContext(ctx).Model(&Bundle{})
 	if eventID != 0 {
 		query = query.Where("event_id = ?", eventID)
 	}

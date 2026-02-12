@@ -38,7 +38,7 @@ type TicketTransfer struct {
 	ToUserID   int64
 }
 
-type PromoCodes struct {
+type Promo struct {
 	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
 	EventID    int64     `gorm:"column:event_id;not null"`
 	Code       string    `gorm:"column:code;not null"`
@@ -48,11 +48,7 @@ type PromoCodes struct {
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
 }
 
-func (PromoCodes) TableName() string {
-	return "promo"
-}
-
-type EarlyPromos struct {
+type Early struct {
 	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
 	EventID    int64     `gorm:"column:event_id;not null"`
 	Code       string    `gorm:"column:code;not null"`
@@ -63,11 +59,7 @@ type EarlyPromos struct {
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
 }
 
-func (EarlyPromos) TableName() string {
-	return "early"
-}
-
-type BundlePromos struct {
+type Bundle struct {
 	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
 	EventID    int64     `gorm:"column:event_id;not null"`
 	Code       string    `gorm:"column:code;not null"`
@@ -75,8 +67,4 @@ type BundlePromos struct {
 	BuyCount   int64     `gorm:"column:bundle_buy_count;not null"`
 	GetCount   int64     `gorm:"column:bundle_get_count;not null"`
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
-}
-
-func (BundlePromos) TableName() string {
-	return "bundle"
 }
