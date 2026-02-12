@@ -11,7 +11,7 @@ type EventService interface {
 	CreateEvent(ctx context.Context, actor domain.Performer, event *domain.Event, sectors []domain.TicketSector, promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) (int64, error)
 	UpdateEvent(ctx context.Context, actor domain.Performer, event *domain.Event) error
 	AddPromos(ctx context.Context, actor domain.Performer, eventID int64, promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) ([]int64, []int64, []int64, error)
-	GetPromos(ctx context.Context, actor domain.Performer, eventID int64, limit int64, offset int64) ([]domain.Promo, []domain.Early, []domain.Bundle, int64, error)
+	GetPromos(ctx context.Context, actor domain.Performer, eventID, limit, offset int64) ([]domain.Promo, []domain.Early, []domain.Bundle, int64, error)
 }
 
 type Handler struct {

@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) GetPromos(ctx context.Context, actor domain.Performer, eventID int64, limit int64, offset int64) ([]domain.Promo, []domain.Early, []domain.Bundle, int64, error) {
+func (srv *EventService) GetPromos(ctx context.Context, actor domain.Performer, eventID, limit, offset int64) ([]domain.Promo, []domain.Early, []domain.Bundle, int64, error) {
 	tracer := otel.Tracer("event-service/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.GetPromos")
 	defer span.End()

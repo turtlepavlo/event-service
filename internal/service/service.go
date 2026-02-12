@@ -23,7 +23,7 @@ type EventStore interface {
 	ConfirmTicketRefund(ctx context.Context, ticketID int64) error
 
 	AddPromos(ctx context.Context, promos []storage.PromoCodes, early []storage.EarlyPromos, bundles []storage.BundlePromos) ([]int64, []int64, []int64, error)
-	GetPromos(ctx context.Context, eventID int64, limit int64, offset int64) ([]storage.PromoCodes, []storage.EarlyPromos, []storage.BundlePromos, int64, error)
+	GetPromos(ctx context.Context, eventID, limit, offset int64) ([]storage.PromoCodes, []storage.EarlyPromos, []storage.BundlePromos, int64, error)
 }
 type EventService struct {
 	repo EventStore

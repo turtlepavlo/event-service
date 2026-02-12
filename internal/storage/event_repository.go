@@ -320,7 +320,7 @@ func (r *Repository) ConfirmTicketRefund(ctx context.Context, ticketID int64) er
 	return nil
 }
 
-func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, early []EarlyPromos, bundles []BundlePromos) ([]int64, []int64, []int64, error) {
+func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, early []EarlyPromos, bundles []BundlePromos) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
 	const op = "Repository.AddPromos"
 	tracer := otel.Tracer("internal/repository")
 
@@ -338,7 +338,7 @@ func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, earl
 		return nil, nil, nil, nil
 	}
 
-	err := repo.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = repo.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		tx = tx.Session(&gorm.Session{SkipDefaultTransaction: true})
 		if len(promos) > 0 {
 			if err := tx.WithContext(ctx).CreateInBatches(&promos, 100).Error; err != nil {
@@ -364,9 +364,6 @@ func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, earl
 		return nil, nil, nil, err
 	}
 
-	var promoIDs []int64
-	var earlyIDs []int64
-	var bundleIDs []int64
 	if len(promos) > 0 {
 		promoIDs = make([]int64, len(promos))
 		for i := range promos {
@@ -390,7 +387,7 @@ func (repo *Repository) AddPromos(ctx context.Context, promos []PromoCodes, earl
 	return promoIDs, earlyIDs, bundleIDs, nil
 }
 
-func (repo *Repository) GetPromos(ctx context.Context, eventID int64, limit int64, offset int64) ([]PromoCodes, []EarlyPromos, []BundlePromos, int64, error) {
+func (repo *Repository) GetPromos(ctx context.Context, eventID, limit, offset int64) ([]PromoCodes, []EarlyPromos, []BundlePromos, int64, error) {
 	const op = "Repository.GetPromos"
 	tracer := otel.Tracer("internal/repository")
 

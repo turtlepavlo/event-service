@@ -60,7 +60,7 @@ func (m *MockEventRepo) ConfirmTicketRefund(ctx context.Context, ticketID int64)
 	return args.Error(0)
 }
 
-func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.PromoCodes, early []storage.EarlyPromos, bundles []storage.BundlePromos) ([]int64, []int64, []int64, error) {
+func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.PromoCodes, early []storage.EarlyPromos, bundles []storage.BundlePromos) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
 	args := m.Called(ctx, promos, early, bundles)
 	if args.Get(0) == nil {
 		return nil, nil, nil, args.Error(3)
@@ -68,7 +68,7 @@ func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.PromoCod
 	return args.Get(0).([]int64), args.Get(1).([]int64), args.Get(2).([]int64), args.Error(3)
 }
 
-func (m *MockEventRepo) GetPromos(ctx context.Context, eventID int64, limit int64, offset int64) ([]storage.PromoCodes, []storage.EarlyPromos, []storage.BundlePromos, int64, error) {
+func (m *MockEventRepo) GetPromos(ctx context.Context, eventID, limit, offset int64) ([]storage.PromoCodes, []storage.EarlyPromos, []storage.BundlePromos, int64, error) {
 	args := m.Called(ctx, eventID, limit, offset)
 	if args.Get(0) == nil {
 		return nil, nil, nil, 0, args.Error(4)

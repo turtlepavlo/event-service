@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, eventID int64, promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) ([]int64, []int64, []int64, error) {
+func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, eventID int64, promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
 	tracer := otel.Tracer("/internal/service")
 	ctx, span := tracer.Start(ctx, "EventService.AddPromos")
 	defer span.End()
@@ -68,7 +68,7 @@ func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, 
 	repoPromos := srv.conv.ToStoragePromos(promos)
 	repoEarly := srv.conv.ToStorageEarly(early)
 	repoBundles := srv.conv.ToStorageBundles(bundles)
-	promoIDs, earlyIDs, bundleIDs, err := srv.repo.AddPromos(ctx, repoPromos, repoEarly, repoBundles)
+	promoIDs, earlyIDs, bundleIDs, err = srv.repo.AddPromos(ctx, repoPromos, repoEarly, repoBundles)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to add promos")

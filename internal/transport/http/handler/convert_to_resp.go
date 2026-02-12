@@ -8,7 +8,7 @@ func NewResponseConverter() *ResponseConverter {
 	return &ResponseConverter{}
 }
 
-func (c *ResponseConverter) ToRespAddPromos(promoIDs []int64, earlyIDs []int64, bundleIDs []int64) AddPromoResp {
+func (c *ResponseConverter) ToRespAddPromos(promoIDs, earlyIDs, bundleIDs []int64) AddPromoResp {
 	return AddPromoResp{
 		PromoIDs:  promoIDs,
 		EarlyIDs:  earlyIDs,
