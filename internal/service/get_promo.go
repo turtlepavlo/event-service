@@ -12,32 +12,32 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) GetPromos(ctx context.Context, actor domain.Performer, eventID, limit, offset int64) ([]domain.Promo, []domain.Early, []domain.Bundle, int64, error) {
+func (srv *EventService) GetPromo(ctx context.Context, actor domain.Performer, filter domain.Filter) ([]domain.Promo, error) {
 	tracer := otel.Tracer("event-service/internal/service")
-	ctx, span := tracer.Start(ctx, "EventService.GetPromos")
+	ctx, span := tracer.Start(ctx, "EventService.GetPromo")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, srv.log)
-	if actor.Role != Performer && actor.Role != Admin {
+	if actor.Role != Performer {
 		err := errors.New("access denied")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "forbidden")
 		log.Warn("access denied", zap.Int64("user_id", actor.ID))
-		return nil, nil, nil, 0, err
+		return nil, err
 	}
 
 	span.SetAttributes(
-		attribute.Int64("filter_event_id", eventID),
-		attribute.Int64("limit", limit),
-		attribute.Int64("offset", offset),
+		attribute.Int64("filter_event_id", filter.EventID),
+		attribute.Int64("limit", filter.Limit),
+		attribute.Int64("offset", filter.Offset),
 	)
 
-	ownerID, err := srv.repo.GetEventPerformerID(ctx, eventID)
+	ownerID, err := srv.repo.GetEventPerformerID(ctx, filter.EventID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch event owner")
 		log.Error("failed to verify ownership", zap.Error(err))
-		return nil, nil, nil, 0, err
+		return nil, err
 	}
 
 	if ownerID != actor.ID {
@@ -46,21 +46,20 @@ func (srv *EventService) GetPromos(ctx context.Context, actor domain.Performer, 
 		span.SetStatus(codes.Error, "forbidden")
 		log.Warn("access denied: attempt to view promos of alien event",
 			zap.Int64("actor_id", actor.ID),
-			zap.Int64("event_id", eventID),
+			zap.Int64("event_id", filter.EventID),
 		)
-		return nil, nil, nil, 0, err
+		return nil, err
 	}
 
-	storagePromos, storageEarly, storageBundles, total, err := srv.repo.GetPromos(ctx, eventID, limit, offset)
+	storagePromos, err := srv.repo.GetPromo(ctx, filter.EventID, filter.Limit, filter.Offset)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to get promos")
 		log.Error("failed to get promos", zap.Error(err))
-		return nil, nil, nil, 0, err
+		return nil, err
 	}
 
-	span.SetAttributes(attribute.Int("result_count", len(storagePromos)+len(storageEarly)+len(storageBundles)))
-	log.Debug("promos fetched", zap.Int("count", len(storagePromos)+len(storageEarly)+len(storageBundles)))
+	log.Debug("promos fetched", zap.Int("count", len(storagePromos)))
 
-	return srv.conv.ToDomainPromos(storagePromos), srv.conv.ToDomainEarly(storageEarly), srv.conv.ToDomainBundles(storageBundles), total, nil
+	return srv.conv.ToDomainPromos(storagePromos), nil
 }

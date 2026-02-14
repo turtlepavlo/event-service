@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/turtlepavlo/event-service/internal/lib/telemetry"
 	"go.opentelemetry.io/otel"
@@ -20,13 +21,23 @@ func (srv *EventService) ConfirmTicketPayment(ctx context.Context, ticketID int6
 
 	log.Info("processing ticket payment confirmation", zap.Int64("ticket_id", ticketID))
 
-	if err := srv.repo.ConfirmTicketPayment(ctx, ticketID); err != nil {
+	rows, err := srv.repo.UpdateTicketStatus(ctx, ticketID, StatusCreated, StatusSold)
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "payment confirmation failed")
 
 		log.Error("failed to confirm ticket payment",
 			zap.Int64("ticket_id", ticketID),
 			zap.Error(err),
+		)
+		return err
+	}
+	if rows == 0 {
+		err := errors.New("no rows affected")
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "payment confirmation skipped")
+		log.Warn("ticket payment confirmation skipped",
+			zap.Int64("ticket_id", ticketID),
 		)
 		return err
 	}

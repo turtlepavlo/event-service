@@ -12,28 +12,27 @@ import (
 	"go.uber.org/zap"
 )
 
-func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, eventID int64, promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
+func (srv *EventService) AddBundle(ctx context.Context, actor domain.Performer, eventID int64, bundles []domain.Bundle) ([]int64, error) {
 	tracer := otel.Tracer("/internal/service")
-	ctx, span := tracer.Start(ctx, "EventService.AddPromos")
+	ctx, span := tracer.Start(ctx, "EventService.AddBundle")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, srv.log)
-	if actor.Role != Performer && actor.Role != Admin {
+	if actor.Role != Performer {
 		err := errors.New("access denied")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "forbidden")
 
-		log.Warn("access denied: only admins or performers can add promos",
+		log.Warn("access denied: only performers can add promos",
 			zap.Int64("user_id", actor.ID),
 			zap.String("user_role", actor.Role),
 		)
-		return nil, nil, nil, err
+		return nil, err
 	}
 
-	promoCount := len(promos) + len(early) + len(bundles)
 	span.SetAttributes(
 		attribute.Int64("event_id", eventID),
-		attribute.Int("promos_count", promoCount),
+		attribute.Int("promos_count", len(bundles)),
 	)
 
 	ownerID, err := srv.repo.GetEventPerformerID(ctx, eventID)
@@ -41,7 +40,7 @@ func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, 
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to fetch event owner")
 		log.Error("failed to fetch event owner", zap.Error(err))
-		return nil, nil, nil, err
+		return nil, err
 	}
 
 	if ownerID != actor.ID {
@@ -52,34 +51,22 @@ func (srv *EventService) AddPromos(ctx context.Context, actor domain.Performer, 
 			zap.Int64("actor_id", actor.ID),
 			zap.Int64("owner_id", ownerID),
 		)
-		return nil, nil, nil, err
+		return nil, err
 	}
 
-	for i := range promos {
-		promos[i].EventID = eventID
-	}
-	for i := range early {
-		early[i].EventID = eventID
-	}
-	for i := range bundles {
-		bundles[i].EventID = eventID
-	}
-
-	repoPromos := srv.conv.ToStoragePromos(promos)
-	repoEarly := srv.conv.ToStorageEarly(early)
-	repoBundles := srv.conv.ToStorageBundles(bundles)
-	promoIDs, earlyIDs, bundleIDs, err = srv.repo.AddPromos(ctx, repoPromos, repoEarly, repoBundles)
+	repoBundles := srv.conv.ToStorageBundlesWithEvent(bundles, eventID)
+	bundleIDs, err := srv.repo.AddBundle(ctx, repoBundles)
 	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "failed to add promos")
-		log.Error("failed to add promos", zap.Error(err))
-		return nil, nil, nil, err
+		span.SetStatus(codes.Error, "failed to add bundle promos")
+		log.Error("failed to add bundle promos", zap.Error(err))
+		return nil, err
 	}
 
-	log.Info("promos added successfully",
+	log.Info("bundle promos added successfully",
 		zap.Int64("event_id", eventID),
-		zap.Int("count", promoCount),
+		zap.Int("count", len(bundles)),
 	)
 
-	return promoIDs, earlyIDs, bundleIDs, nil
+	return bundleIDs, nil
 }

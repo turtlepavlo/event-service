@@ -101,3 +101,11 @@ func (c *RequestConverter) ToDomainBundles(dtos []Bundle, eventID int64) []domai
 	}
 	return result
 }
+
+func (c *RequestConverter) ToDomainFilter(eventID, limit, offset int64) domain.Filter {
+	return domain.Filter{
+		EventID: eventID,
+		Limit:   limit,
+		Offset:  offset,
+	}
+}

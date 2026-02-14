@@ -212,7 +212,7 @@ func TestRepository_GetEventPerformerID(t *testing.T) {
 	})
 }
 
-func TestRepository_ConfirmTicketPayment(t *testing.T) {
+func TestRepository_UpdateTicketStatus(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
@@ -222,14 +222,16 @@ func TestRepository_ConfirmTicketPayment(t *testing.T) {
 
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WithArgs("sold", ticketID, "CREATED").
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.ConfirmTicketPayment(ctx, ticketID)
+		rows, err := repo.UpdateTicketStatus(ctx, ticketID, "CREATED", "sold")
 		require.NoError(t, err)
+		require.Equal(t, int64(1), rows)
 	})
 
-	t.Run("no rows affected -> error", func(t *testing.T) {
+	t.Run("update error", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
 
@@ -238,16 +240,15 @@ func TestRepository_ConfirmTicketPayment(t *testing.T) {
 
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+			WillReturnError(errors.New("update failed"))
 		mock.ExpectCommit()
 
-		err := repo.ConfirmTicketPayment(ctx, ticketID)
+		_, err := repo.UpdateTicketStatus(ctx, ticketID, "CREATED", "sold")
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "no rows affected")
 	})
 }
 
-func TestRepository_ConfirmTicketRefund(t *testing.T) {
+func TestRepository_UpdateTicketStatusAndOwner(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
@@ -257,77 +258,57 @@ func TestRepository_ConfirmTicketRefund(t *testing.T) {
 
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
+			WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), ticketID).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.ConfirmTicketRefund(ctx, ticketID)
+		rows, err := repo.UpdateTicketStatusAndOwner(ctx, ticketID, "CREATED", 0)
 		require.NoError(t, err)
-	})
-
-	t.Run("idempotent check (already reset)", func(t *testing.T) {
-		repo, mock, cleanup := newMockedRepo(t)
-		defer cleanup()
-
-		ctx := context.Background()
-		ticketID := int64(2002)
-
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
-			WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectCommit()
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT "id","status","user_id" FROM "tickets"`)).
-			WithArgs(ticketID, sqlmock.AnyArg()).
-			WillReturnRows(
-				sqlmock.NewRows([]string{"id", "status", "user_id"}).
-					AddRow(ticketID, StatusCreated, int64(0)),
-			)
-
-		err := repo.ConfirmTicketRefund(ctx, ticketID)
-		require.NoError(t, err)
+		require.Equal(t, int64(1), rows)
 	})
 }
 
-func TestRepository_TransferTicket(t *testing.T) {
+func TestRepository_UpdateTicketOwner(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
 
 		ctx := context.Background()
-		transfer := TicketTransfer{
-			TicketID:   1,
-			FromUserID: 10,
-			ToUserID:   20,
-		}
+		ticketID := int64(1)
+		fromUserID := int64(10)
+		toUserID := int64(20)
 
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets" SET "user_id"=$1 WHERE id = $2 AND user_id = $3`)).
-			WithArgs(transfer.ToUserID, transfer.TicketID, transfer.FromUserID).
+			WithArgs(toUserID, ticketID, fromUserID).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := repo.TransferTicket(ctx, transfer)
+		rows, err := repo.UpdateTicketOwner(ctx, ticketID, fromUserID, toUserID)
 		require.NoError(t, err)
+		require.Equal(t, int64(1), rows)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("no rows affected -> success (skipped)", func(t *testing.T) {
+	t.Run("no rows affected -> returns 0, nil", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
 
 		ctx := context.Background()
-		transfer := TicketTransfer{TicketID: 1, FromUserID: 10, ToUserID: 20}
+		ticketID := int64(1)
 
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "tickets"`)).
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 
-		err := repo.TransferTicket(ctx, transfer)
+		rows, err := repo.UpdateTicketOwner(ctx, ticketID, 10, 20)
 		require.NoError(t, err)
+		require.Equal(t, int64(0), rows)
 	})
 }
 
-func TestRepository_AddPromos(t *testing.T) {
+func TestRepository_AddPromo(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
@@ -336,32 +317,64 @@ func TestRepository_AddPromos(t *testing.T) {
 		promos := []Promo{
 			{Code: "A", Type: "fix", Value: 50},
 		}
+
+		mock.ExpectBegin()
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo"`)).
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
+		mock.ExpectCommit()
+
+		ids, err := repo.AddPromo(ctx, promos)
+		require.NoError(t, err)
+		require.Len(t, ids, 1)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestRepository_AddEarly(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
 		early := []Early{
 			{Code: "E1", Type: "perc", Value: 10, ValidUntil: time.Now().Add(24 * time.Hour)},
 		}
+
+		mock.ExpectBegin()
+		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early"`)).
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(2))
+		mock.ExpectCommit()
+
+		ids, err := repo.AddEarly(ctx, early)
+		require.NoError(t, err)
+		require.Len(t, ids, 1)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestRepository_AddBundle(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
 		bundles := []Bundle{
 			{Code: "B2G1", BuyCount: 2, GetCount: 1},
 		}
 
 		mock.ExpectBegin()
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "promo"`)).
-			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
-		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "early"`)).
-			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(2))
 		mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bundle"`)).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(3))
 		mock.ExpectCommit()
 
-		promoIDs, earlyIDs, bundleIDs, err := repo.AddPromos(ctx, promos, early, bundles)
+		ids, err := repo.AddBundle(ctx, bundles)
 		require.NoError(t, err)
-		require.Len(t, promoIDs, 1)
-		require.Len(t, earlyIDs, 1)
-		require.Len(t, bundleIDs, 1)
+		require.Len(t, ids, 1)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 
-func TestRepository_GetPromos(t *testing.T) {
+func TestRepository_GetPromo(t *testing.T) {
 	t.Run("success with filter", func(t *testing.T) {
 		repo, mock, cleanup := newMockedRepo(t)
 		defer cleanup()
@@ -372,10 +385,6 @@ func TestRepository_GetPromos(t *testing.T) {
 		offset := int64(0)
 
 		now := time.Now()
-
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo" WHERE event_id = $1`)).
-			WithArgs(eventID).
-			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 
 		columns := []string{
 			"id", "event_id", "code", "type", "value",
@@ -388,9 +397,39 @@ func TestRepository_GetPromos(t *testing.T) {
 				AddRow(1, 100, "TEST1", "fixed", 100.0, "VIP", now).
 				AddRow(2, 100, "TEST2", "percent", 10.0, "", now))
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "early" WHERE event_id = $1`)).
-			WithArgs(eventID).
-			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		promos, err := repo.GetPromo(ctx, eventID, limit, offset)
+		require.NoError(t, err)
+		require.Len(t, promos, 2)
+		require.Equal(t, "TEST1", promos[0].Code)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("select error -> error", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		eventID := int64(100)
+
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "promo"`)).
+			WillReturnError(errors.New("select failed"))
+
+		_, err := repo.GetPromo(context.Background(), eventID, 0, 0)
+		require.Error(t, err)
+	})
+}
+
+func TestRepository_GetEarly(t *testing.T) {
+	t.Run("success with filter", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		eventID := int64(100)
+		limit := int64(10)
+		offset := int64(0)
+
+		now := time.Now()
 
 		earlyColumns := []string{
 			"id", "event_id", "code", "type", "value",
@@ -402,9 +441,26 @@ func TestRepository_GetPromos(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows(earlyColumns).
 				AddRow(3, 100, "EARLY1", "percent", 15.0, "VIP", now.Add(time.Hour), now))
 
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "bundle" WHERE event_id = $1`)).
-			WithArgs(eventID).
-			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		early, err := repo.GetEarly(ctx, eventID, limit, offset)
+		require.NoError(t, err)
+		require.Len(t, early, 1)
+		require.Equal(t, "EARLY1", early[0].Code)
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestRepository_GetBundle(t *testing.T) {
+	t.Run("success with filter", func(t *testing.T) {
+		repo, mock, cleanup := newMockedRepo(t)
+		defer cleanup()
+
+		ctx := context.Background()
+		eventID := int64(100)
+		limit := int64(10)
+		offset := int64(0)
+
+		now := time.Now()
 
 		bundleColumns := []string{
 			"id", "event_id", "code", "sector_name",
@@ -416,27 +472,11 @@ func TestRepository_GetPromos(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows(bundleColumns).
 				AddRow(4, 100, "B2G1", "VIP", 2, 1, now))
 
-		promos, early, bundles, total, err := repo.GetPromos(ctx, eventID, limit, offset)
+		bundles, err := repo.GetBundle(ctx, eventID, limit, offset)
 		require.NoError(t, err)
-		require.Equal(t, int64(4), total)
-		require.Len(t, promos, 2)
-		require.Len(t, early, 1)
 		require.Len(t, bundles, 1)
-		require.Equal(t, "TEST1", promos[0].Code)
+		require.Equal(t, "B2G1", bundles[0].Code)
 
 		require.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("count error -> error", func(t *testing.T) {
-		repo, mock, cleanup := newMockedRepo(t)
-		defer cleanup()
-
-		eventID := int64(100)
-
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "promo"`)).
-			WillReturnError(errors.New("count failed"))
-
-		_, _, _, _, err := repo.GetPromos(context.Background(), eventID, 0, 0)
-		require.Error(t, err)
 	})
 }

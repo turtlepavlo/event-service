@@ -62,30 +62,70 @@ type Bundle struct {
 }
 
 type (
-	MyPromosReq struct {
+	GetPromoReq struct {
 		EventID int64 `json:"event_id,omitempty" example:"5501"`
 		Limit   int64 `json:"limit" example:"10"`
 		Offset  int64 `json:"offset" example:"0"`
 	}
 
-	MyPromosRes struct {
-		Promos  []Promo  `json:"promos"`
-		Early   []Early  `json:"early"`
+	GetPromoRes struct {
+		Promos []Promo `json:"promos"`
+	}
+)
+
+type (
+	GetEarlyReq struct {
+		EventID int64 `json:"event_id,omitempty" example:"5501"`
+		Limit   int64 `json:"limit" example:"10"`
+		Offset  int64 `json:"offset" example:"0"`
+	}
+
+	GetEarlyRes struct {
+		Early []Early `json:"early"`
+	}
+)
+
+type (
+	GetBundleReq struct {
+		EventID int64 `json:"event_id,omitempty" example:"5501"`
+		Limit   int64 `json:"limit" example:"10"`
+		Offset  int64 `json:"offset" example:"0"`
+	}
+
+	GetBundleRes struct {
 		Bundles []Bundle `json:"bundles"`
 	}
 )
 
 type (
 	AddPromoReq struct {
-		EventID int64    `json:"event_id" example:"5501"`
-		Promos  []Promo  `json:"promos,omitempty"`
-		Early   []Early  `json:"early,omitempty"`
-		Bundles []Bundle `json:"bundles,omitempty"`
+		EventID int64   `json:"event_id" example:"5501"`
+		Promos  []Promo `json:"promos,omitempty"`
 	}
 
 	AddPromoResp struct {
-		PromoIDs  []int64 `json:"promo_ids,omitempty" example:"88"`
-		EarlyIDs  []int64 `json:"early_ids,omitempty" example:"12"`
+		PromoIDs []int64 `json:"promo_ids,omitempty" example:"88"`
+	}
+)
+
+type (
+	AddEarlyReq struct {
+		EventID int64   `json:"event_id" example:"5501"`
+		Early   []Early `json:"early,omitempty"`
+	}
+
+	AddEarlyResp struct {
+		EarlyIDs []int64 `json:"early_ids,omitempty" example:"12"`
+	}
+)
+
+type (
+	AddBundleReq struct {
+		EventID int64    `json:"event_id" example:"5501"`
+		Bundles []Bundle `json:"bundles,omitempty"`
+	}
+
+	AddBundleResp struct {
 		BundleIDs []int64 `json:"bundle_ids,omitempty" example:"7"`
 	}
 )

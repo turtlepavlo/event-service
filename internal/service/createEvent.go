@@ -30,12 +30,12 @@ func (srv *EventService) CreateEvent(ctx context.Context, actor domain.Performer
 		return 0, err
 	}
 
-	if actor.Role != Performer && actor.Role != Admin {
+	if actor.Role != Performer {
 		err := errors.New("access denied")
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "forbidden")
 
-		log.Warn("access denied: only admins or performers can create events",
+		log.Warn("access denied: only performers can create events",
 			zap.Int64("user_id", actor.ID),
 			zap.String("user_role", actor.Role),
 		)

@@ -12,22 +12,22 @@ import (
 	"go.uber.org/zap"
 )
 
-// MyPromos godoc
-// @Summary      Get promos
-// @Description  Get list of promos filtered by event_id with pagination.
+// GetBundle godoc
+// @Summary      Get bundle promos
+// @Description  Get list of bundle promos filtered by event_id with pagination.
 // @Tags         promos
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.MyPromosReq true "Filter and Pagination"
-// @Success      200 {object} handler.MyPromosRes
+// @Param        request body handler.GetBundleReq true "Filter and Pagination"
+// @Success      200 {object} handler.GetBundleRes
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"
-// @Router       /promos/search [post]
+// @Router       /promos/bundle/search [post]
 // @Security     ApiKeyAuth
-func (h *Handler) MyPromos(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) GetBundle(w http.ResponseWriter, r *http.Request) {
 	tracer := otel.Tracer("/http/handler")
-	ctx, span := tracer.Start(r.Context(), "Handler.MyPromos")
+	ctx, span := tracer.Start(r.Context(), "Handler.GetBundle")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, h.log)
@@ -38,7 +38,7 @@ func (h *Handler) MyPromos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request MyPromosReq
+	var request GetBundleReq
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "decode failed")
@@ -47,16 +47,17 @@ func (h *Handler) MyPromos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	promos, early, bundles, _, err := h.srv.GetPromos(ctx, actor, request.EventID, request.Limit, request.Offset)
+	filter := h.reqConv.ToDomainFilter(request.EventID, request.Limit, request.Offset)
+	bundles, err := h.srv.GetBundle(ctx, actor, filter)
 	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "service get promos failed")
-		log.Error("service get promos failed", zap.Error(err))
+		span.SetStatus(codes.Error, "service get bundle failed")
+		log.Error("service get bundle failed", zap.Error(err))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	response := h.respConv.ToRespMyPromos(promos, early, bundles)
+	response := h.respConv.ToRespGetBundle(bundles)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {

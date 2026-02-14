@@ -8,18 +8,38 @@ func NewResponseConverter() *ResponseConverter {
 	return &ResponseConverter{}
 }
 
-func (c *ResponseConverter) ToRespAddPromos(promoIDs, earlyIDs, bundleIDs []int64) AddPromoResp {
+func (c *ResponseConverter) ToRespAddPromo(promoIDs []int64) AddPromoResp {
 	return AddPromoResp{
-		PromoIDs:  promoIDs,
-		EarlyIDs:  earlyIDs,
+		PromoIDs: promoIDs,
+	}
+}
+
+func (c *ResponseConverter) ToRespAddEarly(earlyIDs []int64) AddEarlyResp {
+	return AddEarlyResp{
+		EarlyIDs: earlyIDs,
+	}
+}
+
+func (c *ResponseConverter) ToRespAddBundle(bundleIDs []int64) AddBundleResp {
+	return AddBundleResp{
 		BundleIDs: bundleIDs,
 	}
 }
 
-func (c *ResponseConverter) ToRespMyPromos(promos []domain.Promo, early []domain.Early, bundles []domain.Bundle) MyPromosRes {
-	return MyPromosRes{
-		Promos:  c.ToRespPromos(promos),
-		Early:   c.ToRespEarly(early),
+func (c *ResponseConverter) ToRespGetPromo(promos []domain.Promo) GetPromoRes {
+	return GetPromoRes{
+		Promos: c.ToRespPromos(promos),
+	}
+}
+
+func (c *ResponseConverter) ToRespGetEarly(early []domain.Early) GetEarlyRes {
+	return GetEarlyRes{
+		Early: c.ToRespEarly(early),
+	}
+}
+
+func (c *ResponseConverter) ToRespGetBundle(bundles []domain.Bundle) GetBundleRes {
+	return GetBundleRes{
 		Bundles: c.ToRespBundles(bundles),
 	}
 }

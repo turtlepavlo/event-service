@@ -45,35 +45,85 @@ func (m *MockEventRepo) GetEventPerformerID(ctx context.Context, id int64) (int6
 	return args.Get(0).(int64), args.Error(1)
 }
 
-func (m *MockEventRepo) ConfirmTicketPayment(ctx context.Context, ticketID int64) error {
-	args := m.Called(ctx, ticketID)
-	return args.Error(0)
-}
-
-func (m *MockEventRepo) TransferTicket(ctx context.Context, transfer storage.TicketTransfer) error {
-	args := m.Called(ctx, transfer)
-	return args.Error(0)
-}
-
-func (m *MockEventRepo) ConfirmTicketRefund(ctx context.Context, ticketID int64) error {
-	args := m.Called(ctx, ticketID)
-	return args.Error(0)
-}
-
-func (m *MockEventRepo) AddPromos(ctx context.Context, promos []storage.Promo, early []storage.Early, bundles []storage.Bundle) (promoIDs, earlyIDs, bundleIDs []int64, err error) {
-	args := m.Called(ctx, promos, early, bundles)
+func (m *MockEventRepo) UpdateTicketStatus(ctx context.Context, ticketID int64, fromStatus, toStatus string) (int64, error) {
+	args := m.Called(ctx, ticketID, fromStatus, toStatus)
 	if args.Get(0) == nil {
-		return nil, nil, nil, args.Error(3)
+		return 0, args.Error(1)
 	}
-	return args.Get(0).([]int64), args.Get(1).([]int64), args.Get(2).([]int64), args.Error(3)
+	if val, ok := args.Get(0).(int); ok {
+		return int64(val), args.Error(1)
+	}
+	return args.Get(0).(int64), args.Error(1)
 }
 
-func (m *MockEventRepo) GetPromos(ctx context.Context, eventID, limit, offset int64) ([]storage.Promo, []storage.Early, []storage.Bundle, int64, error) {
+func (m *MockEventRepo) UpdateTicketOwner(ctx context.Context, ticketID, fromUserID, toUserID int64) (int64, error) {
+	args := m.Called(ctx, ticketID, fromUserID, toUserID)
+	if args.Get(0) == nil {
+		return 0, args.Error(1)
+	}
+	if val, ok := args.Get(0).(int); ok {
+		return int64(val), args.Error(1)
+	}
+	return args.Get(0).(int64), args.Error(1)
+}
+
+func (m *MockEventRepo) UpdateTicketStatusAndOwner(ctx context.Context, ticketID int64, status string, userID int64) (int64, error) {
+	args := m.Called(ctx, ticketID, status, userID)
+	if args.Get(0) == nil {
+		return 0, args.Error(1)
+	}
+	if val, ok := args.Get(0).(int); ok {
+		return int64(val), args.Error(1)
+	}
+	return args.Get(0).(int64), args.Error(1)
+}
+
+func (m *MockEventRepo) AddPromo(ctx context.Context, promos []storage.Promo) ([]int64, error) {
+	args := m.Called(ctx, promos)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]int64), args.Error(1)
+}
+
+func (m *MockEventRepo) AddEarly(ctx context.Context, early []storage.Early) ([]int64, error) {
+	args := m.Called(ctx, early)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]int64), args.Error(1)
+}
+
+func (m *MockEventRepo) AddBundle(ctx context.Context, bundles []storage.Bundle) ([]int64, error) {
+	args := m.Called(ctx, bundles)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]int64), args.Error(1)
+}
+
+func (m *MockEventRepo) GetPromo(ctx context.Context, eventID, limit, offset int64) ([]storage.Promo, error) {
 	args := m.Called(ctx, eventID, limit, offset)
 	if args.Get(0) == nil {
-		return nil, nil, nil, 0, args.Error(4)
+		return nil, args.Error(1)
 	}
-	return args.Get(0).([]storage.Promo), args.Get(1).([]storage.Early), args.Get(2).([]storage.Bundle), args.Get(3).(int64), args.Error(4)
+	return args.Get(0).([]storage.Promo), args.Error(1)
+}
+
+func (m *MockEventRepo) GetEarly(ctx context.Context, eventID, limit, offset int64) ([]storage.Early, error) {
+	args := m.Called(ctx, eventID, limit, offset)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]storage.Early), args.Error(1)
+}
+
+func (m *MockEventRepo) GetBundle(ctx context.Context, eventID, limit, offset int64) ([]storage.Bundle, error) {
+	args := m.Called(ctx, eventID, limit, offset)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]storage.Bundle), args.Error(1)
 }
 
 func TestEventService_CreateEvent(t *testing.T) {
@@ -255,7 +305,7 @@ func TestEventService_CreateEvent(t *testing.T) {
 				}
 			}
 
-			if (tc.actor.Role != Performer && tc.actor.Role != Admin) || tc.event == nil || (tc.event != nil && tc.event.StartDate.Before(time.Now())) {
+			if tc.actor.Role != Performer || tc.event == nil || (tc.event != nil && tc.event.StartDate.Before(time.Now())) {
 				repo.AssertNotCalled(t, "CreateEvent", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			}
 
@@ -439,12 +489,12 @@ func TestEventService_TransferTicket_Table(t *testing.T) {
 			transfer: domain.TicketTransfer{TicketID: 11, FromUserID: 1, ToUserID: 2},
 			mockSetup: func(m *MockEventRepo) {
 				m.On(
-					"TransferTicket",
+					"UpdateTicketOwner",
 					mock.Anything,
-					mock.MatchedBy(func(x storage.TicketTransfer) bool {
-						return x.TicketID == 11 && x.FromUserID == 1 && x.ToUserID == 2
-					}),
-				).Return(errors.New("db down")).Once()
+					int64(11),
+					int64(1),
+					int64(2),
+				).Return(int64(0), errors.New("db down")).Once()
 			},
 			wantErr: true,
 		},
@@ -453,12 +503,12 @@ func TestEventService_TransferTicket_Table(t *testing.T) {
 			transfer: domain.TicketTransfer{TicketID: 12, FromUserID: 7, ToUserID: 8},
 			mockSetup: func(m *MockEventRepo) {
 				m.On(
-					"TransferTicket",
+					"UpdateTicketOwner",
 					mock.Anything,
-					mock.MatchedBy(func(x storage.TicketTransfer) bool {
-						return x.TicketID == 12 && x.FromUserID == 7 && x.ToUserID == 8
-					}),
-				).Return(nil).Once()
+					int64(12),
+					int64(7),
+					int64(8),
+				).Return(int64(1), nil).Once()
 			},
 			wantErr: false,
 		},
@@ -481,7 +531,7 @@ func TestEventService_TransferTicket_Table(t *testing.T) {
 			}
 
 			if tc.transfer.TicketID <= 0 || tc.transfer.FromUserID <= 0 || tc.transfer.ToUserID <= 0 || tc.transfer.FromUserID == tc.transfer.ToUserID {
-				repo.AssertNotCalled(t, "TransferTicket", mock.Anything, mock.Anything)
+				repo.AssertNotCalled(t, "UpdateTicketOwner", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			}
 
 			repo.AssertExpectations(t)

@@ -9,8 +9,8 @@ import (
 
 const (
 	StatusCreated = "CREATED"
+	StatusSold    = "SOLD"
 	Performer     = "PERFORMER"
-	Admin         = "ADMIN"
 )
 
 type EventStore interface {
@@ -18,12 +18,17 @@ type EventStore interface {
 	UpdateEvent(ctx context.Context, event storage.Events) error
 	GetEventPerformerID(ctx context.Context, eventID int64) (int64, error)
 
-	ConfirmTicketPayment(ctx context.Context, ticketID int64) error
-	TransferTicket(ctx context.Context, transfer storage.TicketTransfer) error
-	ConfirmTicketRefund(ctx context.Context, ticketID int64) error
+	UpdateTicketStatus(ctx context.Context, ticketID int64, fromStatus, toStatus string) (int64, error)
+	UpdateTicketOwner(ctx context.Context, ticketID, fromUserID, toUserID int64) (int64, error)
+	UpdateTicketStatusAndOwner(ctx context.Context, ticketID int64, status string, userID int64) (int64, error)
 
-	AddPromos(ctx context.Context, promos []storage.Promo, early []storage.Early, bundles []storage.Bundle) ([]int64, []int64, []int64, error)
-	GetPromos(ctx context.Context, eventID, limit, offset int64) ([]storage.Promo, []storage.Early, []storage.Bundle, int64, error)
+	AddPromo(ctx context.Context, promos []storage.Promo) ([]int64, error)
+	AddEarly(ctx context.Context, early []storage.Early) ([]int64, error)
+	AddBundle(ctx context.Context, bundles []storage.Bundle) ([]int64, error)
+
+	GetPromo(ctx context.Context, eventID, limit, offset int64) ([]storage.Promo, error)
+	GetEarly(ctx context.Context, eventID, limit, offset int64) ([]storage.Early, error)
+	GetBundle(ctx context.Context, eventID, limit, offset int64) ([]storage.Bundle, error)
 }
 type EventService struct {
 	repo EventStore

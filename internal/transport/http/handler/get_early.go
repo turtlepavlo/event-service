@@ -12,22 +12,22 @@ import (
 	"go.uber.org/zap"
 )
 
-// AddPromos godoc
-// @Summary      Add promos to an existing event
-// @Description  Adds promos, early promos, and bundle promos linked to an event.
+// GetEarly godoc
+// @Summary      Get early promos
+// @Description  Get list of early promos filtered by event_id with pagination.
 // @Tags         promos
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.AddPromoReq true "Promos data"
-// @Success      201 {object} handler.AddPromoResp
+// @Param        request body handler.GetEarlyReq true "Filter and Pagination"
+// @Success      200 {object} handler.GetEarlyRes
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"
-// @Router       /promos [post]
+// @Router       /promos/early/search [post]
 // @Security     ApiKeyAuth
-func (h *Handler) AddPromos(w http.ResponseWriter, r *http.Request) {
-	tracer := otel.Tracer("/transport/http/handler")
-	ctx, span := tracer.Start(r.Context(), "Handler.AddPromos")
+func (h *Handler) GetEarly(w http.ResponseWriter, r *http.Request) {
+	tracer := otel.Tracer("/http/handler")
+	ctx, span := tracer.Start(r.Context(), "Handler.GetEarly")
 	defer span.End()
 
 	log := telemetry.WithTrace(ctx, h.log)
@@ -38,7 +38,7 @@ func (h *Handler) AddPromos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request AddPromoReq
+	var request GetEarlyReq
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "decode failed")
@@ -47,21 +47,19 @@ func (h *Handler) AddPromos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	promos := h.reqConv.ToDomainPromos(request.Promos, request.EventID)
-	early := h.reqConv.ToDomainEarlyList(request.Early, request.EventID)
-	bundles := h.reqConv.ToDomainBundles(request.Bundles, request.EventID)
-	promoIDs, earlyIDs, bundleIDs, err := h.srv.AddPromos(ctx, actor, request.EventID, promos, early, bundles)
+	filter := h.reqConv.ToDomainFilter(request.EventID, request.Limit, request.Offset)
+	early, err := h.srv.GetEarly(ctx, actor, filter)
 	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "service add promos failed")
-		log.Error("service add promos failed", zap.Error(err))
+		span.SetStatus(codes.Error, "service get early failed")
+		log.Error("service get early failed", zap.Error(err))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
+	response := h.respConv.ToRespGetEarly(early)
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	response := h.respConv.ToRespAddPromos(promoIDs, earlyIDs, bundleIDs)
+	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "encode failed")

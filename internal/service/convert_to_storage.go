@@ -84,6 +84,28 @@ func (c converte) ToStoragePromos(domains []domain.Promo) []storage.Promo {
 	return res
 }
 
+func (c converte) ToStoragePromosWithEvent(domains []domain.Promo, eventID int64) []storage.Promo {
+	if len(domains) == 0 {
+		return nil
+	}
+	res := make([]storage.Promo, len(domains))
+	for i := range domains {
+		id := domains[i].EventID
+		if eventID != 0 {
+			id = eventID
+		}
+		res[i] = storage.Promo{
+			ID:         domains[i].ID,
+			EventID:    id,
+			Code:       domains[i].Code,
+			Type:       domains[i].Type,
+			Value:      domains[i].Value,
+			SectorName: domains[i].Sector,
+		}
+	}
+	return res
+}
+
 func (c converte) ToStorageEarly(domains []domain.Early) []storage.Early {
 	if len(domains) == 0 {
 		return nil
@@ -103,6 +125,29 @@ func (c converte) ToStorageEarly(domains []domain.Early) []storage.Early {
 	return res
 }
 
+func (c converte) ToStorageEarlyWithEvent(domains []domain.Early, eventID int64) []storage.Early {
+	if len(domains) == 0 {
+		return nil
+	}
+	res := make([]storage.Early, len(domains))
+	for i := range domains {
+		id := domains[i].EventID
+		if eventID != 0 {
+			id = eventID
+		}
+		res[i] = storage.Early{
+			ID:         domains[i].ID,
+			EventID:    id,
+			Code:       domains[i].Code,
+			Type:       domains[i].Type,
+			Value:      domains[i].Value,
+			SectorName: domains[i].Sector,
+			ValidUntil: domains[i].ValidUntil,
+		}
+	}
+	return res
+}
+
 func (c converte) ToStorageBundles(domains []domain.Bundle) []storage.Bundle {
 	if len(domains) == 0 {
 		return nil
@@ -112,6 +157,28 @@ func (c converte) ToStorageBundles(domains []domain.Bundle) []storage.Bundle {
 		res[i] = storage.Bundle{
 			ID:         domains[i].ID,
 			EventID:    domains[i].EventID,
+			Code:       domains[i].Code,
+			SectorName: domains[i].Sector,
+			BuyCount:   domains[i].BuyCount,
+			GetCount:   domains[i].GetCount,
+		}
+	}
+	return res
+}
+
+func (c converte) ToStorageBundlesWithEvent(domains []domain.Bundle, eventID int64) []storage.Bundle {
+	if len(domains) == 0 {
+		return nil
+	}
+	res := make([]storage.Bundle, len(domains))
+	for i := range domains {
+		id := domains[i].EventID
+		if eventID != 0 {
+			id = eventID
+		}
+		res[i] = storage.Bundle{
+			ID:         domains[i].ID,
+			EventID:    id,
 			Code:       domains[i].Code,
 			SectorName: domains[i].Sector,
 			BuyCount:   domains[i].BuyCount,
