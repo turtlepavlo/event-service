@@ -50,7 +50,7 @@ func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	event := h.reqConv.ToDomainCreateEvent(request)
 	sectors := h.reqConv.ToDomainTicketSectors(request.Constructor)
 	promos := h.reqConv.ToDomainPromos(request.Promos, 0)
-	early := h.reqConv.ToDomainEarlyList(request.Early, 0)
+	early := h.reqConv.ToDomainEarly(request.Early, 0)
 	bundles := h.reqConv.ToDomainBundles(request.Bundles, 0)
 	eventID, err := h.srv.CreateEvent(ctx, actor, event, sectors, promos, early, bundles)
 	if err != nil {

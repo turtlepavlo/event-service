@@ -47,7 +47,7 @@ func (h *Handler) AddEarly(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	early := h.reqConv.ToDomainEarlyList(request.Early, request.EventID)
+	early := h.reqConv.ToDomainEarly(request.Early, request.EventID)
 	earlyIDs, err := h.srv.AddEarly(ctx, actor, request.EventID, early)
 	if err != nil {
 		span.RecordError(err)

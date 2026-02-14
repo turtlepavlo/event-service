@@ -67,7 +67,7 @@ func (c *RequestConverter) ToDomainPromos(dtos []Promo, eventID int64) []domain.
 	return result
 }
 
-func (c *RequestConverter) ToDomainEarlyList(dtos []Early, eventID int64) []domain.Early {
+func (c *RequestConverter) ToDomainEarly(dtos []Early, eventID int64) []domain.Early {
 	if len(dtos) == 0 {
 		return nil
 	}

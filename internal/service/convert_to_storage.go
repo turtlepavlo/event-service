@@ -67,9 +67,6 @@ func (c converte) ToStorageEvent(d *domain.Event) storage.Events {
 }
 
 func (c converte) ToStoragePromos(domains []domain.Promo) []storage.Promo {
-	if len(domains) == 0 {
-		return nil
-	}
 	res := make([]storage.Promo, len(domains))
 	for i := range domains {
 		res[i] = storage.Promo{
@@ -85,9 +82,6 @@ func (c converte) ToStoragePromos(domains []domain.Promo) []storage.Promo {
 }
 
 func (c converte) ToStoragePromosWithEvent(domains []domain.Promo, eventID int64) []storage.Promo {
-	if len(domains) == 0 {
-		return nil
-	}
 	res := make([]storage.Promo, len(domains))
 	for i := range domains {
 		id := domains[i].EventID
@@ -107,9 +101,6 @@ func (c converte) ToStoragePromosWithEvent(domains []domain.Promo, eventID int64
 }
 
 func (c converte) ToStorageEarly(domains []domain.Early) []storage.Early {
-	if len(domains) == 0 {
-		return nil
-	}
 	res := make([]storage.Early, len(domains))
 	for i := range domains {
 		res[i] = storage.Early{
@@ -126,9 +117,6 @@ func (c converte) ToStorageEarly(domains []domain.Early) []storage.Early {
 }
 
 func (c converte) ToStorageEarlyWithEvent(domains []domain.Early, eventID int64) []storage.Early {
-	if len(domains) == 0 {
-		return nil
-	}
 	res := make([]storage.Early, len(domains))
 	for i := range domains {
 		id := domains[i].EventID
@@ -149,9 +137,6 @@ func (c converte) ToStorageEarlyWithEvent(domains []domain.Early, eventID int64)
 }
 
 func (c converte) ToStorageBundles(domains []domain.Bundle) []storage.Bundle {
-	if len(domains) == 0 {
-		return nil
-	}
 	res := make([]storage.Bundle, len(domains))
 	for i := range domains {
 		res[i] = storage.Bundle{
@@ -167,9 +152,6 @@ func (c converte) ToStorageBundles(domains []domain.Bundle) []storage.Bundle {
 }
 
 func (c converte) ToStorageBundlesWithEvent(domains []domain.Bundle, eventID int64) []storage.Bundle {
-	if len(domains) == 0 {
-		return nil
-	}
 	res := make([]storage.Bundle, len(domains))
 	for i := range domains {
 		id := domains[i].EventID
