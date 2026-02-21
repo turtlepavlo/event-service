@@ -54,8 +54,12 @@ Dates use RFC3339 (example: `2026-09-10T09:00:00Z`).
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/events` | Create event with tickets and promos | `201` |
 | `PUT` | `/api/v1/events` | Update event details | `204` |
-| `POST` | `/api/v1/promos` | Add promos to an event | `201` |
-| `POST` | `/api/v1/promos/search` | Get promos by filter | `200` |
+| `POST` | `/api/v1/promos/promo` | Add simple promos to an event | `201` |
+| `POST` | `/api/v1/promos/early` | Add early promos to an event | `201` |
+| `POST` | `/api/v1/promos/bundle` | Add bundle promos to an event | `201` |
+| `POST` | `/api/v1/promos/promo/search` | Get promos by filter | `200` |
+| `POST` | `/api/v1/promos/early/search` | Get early promos by filter | `200` |
+| `POST` | `/api/v1/promos/bundle/search` | Get bundle promos by filter | `200` |
 
 **POST /api/v1/events**
 Request body: `CreateEventReq`
@@ -105,27 +109,53 @@ Response: `204 No Content`.
 
 Errors: `400`, `401`, `500`.
 
-**POST /api/v1/promos**
+**POST /api/v1/promos/promo**
 Request body: `AddPromoReq`
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `event_id` | int64 | yes | Event ID |
 | `promos` | array of Promo | no | Simple promos |
-| `early` | array of Early | no | Early promos |
-| `bundles` | array of Bundle | no | Bundle promos |
 
 Response body: `AddPromoResp`
 | Field | Type | Description |
 | --- | --- | --- |
 | `promo_ids` | array of int64 | Created promo IDs |
+
+Errors: `400`, `401`, `500`.
+
+**POST /api/v1/promos/early**
+Request body: `AddEarlyReq`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `event_id` | int64 | yes | Event ID |
+| `early` | array of Early | no | Early promos |
+
+Response body: `AddEarlyResp`
+| Field | Type | Description |
+| --- | --- | --- |
 | `early_ids` | array of int64 | Created early promo IDs |
+
+Errors: `400`, `401`, `500`.
+
+**POST /api/v1/promos/bundle**
+Request body: `AddBundleReq`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `event_id` | int64 | yes | Event ID |
+| `bundles` | array of Bundle | no | Bundle promos |
+
+Response body: `AddBundleResp`
+| Field | Type | Description |
+| --- | --- | --- |
 | `bundle_ids` | array of int64 | Created bundle promo IDs |
 
 Errors: `400`, `401`, `500`.
 
-**POST /api/v1/promos/search**
-Request body: `MyPromosReq`
+**POST /api/v1/promos/promo/search**
+Request body: `GetPromoReq`
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -133,11 +163,41 @@ Request body: `MyPromosReq`
 | `limit` | int64 | yes | Limit |
 | `offset` | int64 | yes | Offset |
 
-Response body: `MyPromosRes`
+Response body: `GetPromoRes`
 | Field | Type | Description |
 | --- | --- | --- |
 | `promos` | array of Promo | Simple promos |
+
+Errors: `400`, `401`, `500`.
+
+**POST /api/v1/promos/early/search**
+Request body: `GetEarlyReq`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `event_id` | int64 | no | Filter by event ID |
+| `limit` | int64 | yes | Limit |
+| `offset` | int64 | yes | Offset |
+
+Response body: `GetEarlyRes`
+| Field | Type | Description |
+| --- | --- | --- |
 | `early` | array of Early | Early promos |
+
+Errors: `400`, `401`, `500`.
+
+**POST /api/v1/promos/bundle/search**
+Request body: `GetBundleReq`
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `event_id` | int64 | no | Filter by event ID |
+| `limit` | int64 | yes | Limit |
+| `offset` | int64 | yes | Offset |
+
+Response body: `GetBundleRes`
+| Field | Type | Description |
+| --- | --- | --- |
 | `bundles` | array of Bundle | Bundle promos |
 
 Errors: `400`, `401`, `500`.

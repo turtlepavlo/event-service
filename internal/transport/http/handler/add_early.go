@@ -18,8 +18,8 @@ import (
 // @Tags         promos
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.AddEarlyOnlyReq true "Early promo data"
-// @Success      201 {object} handler.AddEarlyOnlyResp
+// @Param        request body handler.AddEarlyReq true "Early promo data"
+// @Success      201 {object} handler.AddEarlyResp
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"

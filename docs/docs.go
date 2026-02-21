@@ -112,14 +112,14 @@ const docTemplate = `{
                 }
             }
         },
-        "/promos": {
+        "/promos/bundle": {
             "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Adds promos, early promos, and bundle promos linked to an event.",
+                "description": "Adds bundle promo codes linked to an event.",
                 "consumes": [
                     "application/json"
                 ],
@@ -129,10 +129,238 @@ const docTemplate = `{
                 "tags": [
                     "promos"
                 ],
-                "summary": "Add promos to an existing event",
+                "summary": "Add bundle promo to an existing event",
                 "parameters": [
                     {
-                        "description": "Promos data",
+                        "description": "Bundle promo data",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.AddBundleReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.AddBundleResp"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/promos/bundle/search": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Get list of bundle promos filtered by event_id with pagination.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "promos"
+                ],
+                "summary": "Get bundle promos",
+                "parameters": [
+                    {
+                        "description": "Filter and Pagination",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.GetBundleReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.GetBundleRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/promos/early": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Adds early promo codes linked to an event.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "promos"
+                ],
+                "summary": "Add early promo to an existing event",
+                "parameters": [
+                    {
+                        "description": "Early promo data",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.AddEarlyReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.AddEarlyResp"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/promos/early/search": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Get list of early promos filtered by event_id with pagination.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "promos"
+                ],
+                "summary": "Get early promos",
+                "parameters": [
+                    {
+                        "description": "Filter and Pagination",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.GetEarlyReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_transport_http_handler.GetEarlyRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/promos/promo": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Adds promo codes linked to an event.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "promos"
+                ],
+                "summary": "Add promo to an existing event",
+                "parameters": [
+                    {
+                        "description": "Promo data",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -169,8 +397,8 @@ const docTemplate = `{
                 }
             }
         },
-        "/promos/search": {
-            "get": {
+        "/promos/promo/search": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
@@ -194,7 +422,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_transport_http_handler.MyPromosReq"
+                            "$ref": "#/definitions/internal_transport_http_handler.GetPromoReq"
                         }
                     }
                 ],
@@ -202,7 +430,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_transport_http_handler.MyPromosRes"
+                            "$ref": "#/definitions/internal_transport_http_handler.GetPromoRes"
                         }
                     },
                     "400": {
@@ -228,7 +456,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "internal_transport_http_handler.AddPromoReq": {
+        "internal_transport_http_handler.AddBundleReq": {
             "type": "object",
             "properties": {
                 "bundles": {
@@ -237,12 +465,58 @@ const docTemplate = `{
                         "$ref": "#/definitions/internal_transport_http_handler.Bundle"
                     }
                 },
+                "event_id": {
+                    "type": "integer",
+                    "example": 5501
+                }
+            }
+        },
+        "internal_transport_http_handler.AddBundleResp": {
+            "type": "object",
+            "properties": {
+                "bundle_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "example": [
+                        7
+                    ]
+                }
+            }
+        },
+        "internal_transport_http_handler.AddEarlyReq": {
+            "type": "object",
+            "properties": {
                 "early": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/internal_transport_http_handler.Early"
                     }
                 },
+                "event_id": {
+                    "type": "integer",
+                    "example": 5501
+                }
+            }
+        },
+        "internal_transport_http_handler.AddEarlyResp": {
+            "type": "object",
+            "properties": {
+                "early_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "example": [
+                        12
+                    ]
+                }
+            }
+        },
+        "internal_transport_http_handler.AddPromoReq": {
+            "type": "object",
+            "properties": {
                 "event_id": {
                     "type": "integer",
                     "example": 5501
@@ -258,24 +532,6 @@ const docTemplate = `{
         "internal_transport_http_handler.AddPromoResp": {
             "type": "object",
             "properties": {
-                "bundle_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    },
-                    "example": [
-                        7
-                    ]
-                },
-                "early_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    },
-                    "example": [
-                        12
-                    ]
-                },
                 "promo_ids": {
                     "type": "array",
                     "items": {
@@ -399,7 +655,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_transport_http_handler.MyPromosReq": {
+        "internal_transport_http_handler.GetBundleReq": {
             "type": "object",
             "properties": {
                 "event_id": {
@@ -416,7 +672,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_transport_http_handler.MyPromosRes": {
+        "internal_transport_http_handler.GetBundleRes": {
             "type": "object",
             "properties": {
                 "bundles": {
@@ -424,13 +680,57 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/internal_transport_http_handler.Bundle"
                     }
+                }
+            }
+        },
+        "internal_transport_http_handler.GetEarlyReq": {
+            "type": "object",
+            "properties": {
+                "event_id": {
+                    "type": "integer",
+                    "example": 5501
                 },
+                "limit": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "offset": {
+                    "type": "integer",
+                    "example": 0
+                }
+            }
+        },
+        "internal_transport_http_handler.GetEarlyRes": {
+            "type": "object",
+            "properties": {
                 "early": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/internal_transport_http_handler.Early"
                     }
+                }
+            }
+        },
+        "internal_transport_http_handler.GetPromoReq": {
+            "type": "object",
+            "properties": {
+                "event_id": {
+                    "type": "integer",
+                    "example": 5501
                 },
+                "limit": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "offset": {
+                    "type": "integer",
+                    "example": 0
+                }
+            }
+        },
+        "internal_transport_http_handler.GetPromoRes": {
+            "type": "object",
+            "properties": {
                 "promos": {
                     "type": "array",
                     "items": {

@@ -27,9 +27,11 @@ func NewRouter(hand *Handler, cfg transport.Config, zapLog *zap.Logger, authVali
 
 	api.HandleFunc("/events", hand.CreateEvent).Methods(http.MethodPost)
 	api.HandleFunc("/events", hand.UpdateEvent).Methods(http.MethodPut)
+
 	api.HandleFunc("/promos/promo", hand.AddPromo).Methods(http.MethodPost)
 	api.HandleFunc("/promos/early", hand.AddEarly).Methods(http.MethodPost)
 	api.HandleFunc("/promos/bundle", hand.AddBundle).Methods(http.MethodPost)
+
 	api.HandleFunc("/promos/promo/search", hand.GetPromo).Methods(http.MethodPost)
 	api.HandleFunc("/promos/early/search", hand.GetEarly).Methods(http.MethodPost)
 	api.HandleFunc("/promos/bundle/search", hand.GetBundle).Methods(http.MethodPost)

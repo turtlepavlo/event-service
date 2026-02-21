@@ -18,8 +18,8 @@ import (
 // @Tags         promos
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.AddPromoOnlyReq true "Promo data"
-// @Success      201 {object} handler.AddPromoOnlyResp
+// @Param        request body handler.AddPromoReq true "Promo data"
+// @Success      201 {object} handler.AddPromoResp
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"

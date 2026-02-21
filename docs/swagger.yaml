@@ -1,15 +1,45 @@
 basePath: /api/v1
 definitions:
-  internal_transport_http_handler.AddPromoReq:
+  internal_transport_http_handler.AddBundleReq:
     properties:
       bundles:
         items:
           $ref: '#/definitions/internal_transport_http_handler.Bundle'
         type: array
+      event_id:
+        example: 5501
+        type: integer
+    type: object
+  internal_transport_http_handler.AddBundleResp:
+    properties:
+      bundle_ids:
+        example:
+        - 7
+        items:
+          type: integer
+        type: array
+    type: object
+  internal_transport_http_handler.AddEarlyReq:
+    properties:
       early:
         items:
           $ref: '#/definitions/internal_transport_http_handler.Early'
         type: array
+      event_id:
+        example: 5501
+        type: integer
+    type: object
+  internal_transport_http_handler.AddEarlyResp:
+    properties:
+      early_ids:
+        example:
+        - 12
+        items:
+          type: integer
+        type: array
+    type: object
+  internal_transport_http_handler.AddPromoReq:
+    properties:
       event_id:
         example: 5501
         type: integer
@@ -20,18 +50,6 @@ definitions:
     type: object
   internal_transport_http_handler.AddPromoResp:
     properties:
-      bundle_ids:
-        example:
-        - 7
-        items:
-          type: integer
-        type: array
-      early_ids:
-        example:
-        - 12
-        items:
-          type: integer
-        type: array
       promo_ids:
         example:
         - 88
@@ -118,7 +136,7 @@ definitions:
         example: 15
         type: number
     type: object
-  internal_transport_http_handler.MyPromosReq:
+  internal_transport_http_handler.GetBundleReq:
     properties:
       event_id:
         example: 5501
@@ -130,16 +148,46 @@ definitions:
         example: 0
         type: integer
     type: object
-  internal_transport_http_handler.MyPromosRes:
+  internal_transport_http_handler.GetBundleRes:
     properties:
       bundles:
         items:
           $ref: '#/definitions/internal_transport_http_handler.Bundle'
         type: array
+    type: object
+  internal_transport_http_handler.GetEarlyReq:
+    properties:
+      event_id:
+        example: 5501
+        type: integer
+      limit:
+        example: 10
+        type: integer
+      offset:
+        example: 0
+        type: integer
+    type: object
+  internal_transport_http_handler.GetEarlyRes:
+    properties:
       early:
         items:
           $ref: '#/definitions/internal_transport_http_handler.Early'
         type: array
+    type: object
+  internal_transport_http_handler.GetPromoReq:
+    properties:
+      event_id:
+        example: 5501
+        type: integer
+      limit:
+        example: 10
+        type: integer
+      offset:
+        example: 0
+        type: integer
+    type: object
+  internal_transport_http_handler.GetPromoRes:
+    properties:
       promos:
         items:
           $ref: '#/definitions/internal_transport_http_handler.Promo'
@@ -266,13 +314,157 @@ paths:
       summary: Update event details
       tags:
       - events
-  /promos:
+  /promos/bundle:
     post:
       consumes:
       - application/json
-      description: Adds promos, early promos, and bundle promos linked to an event.
+      description: Adds bundle promo codes linked to an event.
       parameters:
-      - description: Promos data
+      - description: Bundle promo data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.AddBundleReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_transport_http_handler.AddBundleResp'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
+      security:
+      - ApiKeyAuth: []
+      summary: Add bundle promo to an existing event
+      tags:
+      - promos
+  /promos/bundle/search:
+    post:
+      consumes:
+      - application/json
+      description: Get list of bundle promos filtered by event_id with pagination.
+      parameters:
+      - description: Filter and Pagination
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.GetBundleReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_transport_http_handler.GetBundleRes'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
+      security:
+      - ApiKeyAuth: []
+      summary: Get bundle promos
+      tags:
+      - promos
+  /promos/early:
+    post:
+      consumes:
+      - application/json
+      description: Adds early promo codes linked to an event.
+      parameters:
+      - description: Early promo data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.AddEarlyReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_transport_http_handler.AddEarlyResp'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
+      security:
+      - ApiKeyAuth: []
+      summary: Add early promo to an existing event
+      tags:
+      - promos
+  /promos/early/search:
+    post:
+      consumes:
+      - application/json
+      description: Get list of early promos filtered by event_id with pagination.
+      parameters:
+      - description: Filter and Pagination
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_transport_http_handler.GetEarlyReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_transport_http_handler.GetEarlyRes'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
+      security:
+      - ApiKeyAuth: []
+      summary: Get early promos
+      tags:
+      - promos
+  /promos/promo:
+    post:
+      consumes:
+      - application/json
+      description: Adds promo codes linked to an event.
+      parameters:
+      - description: Promo data
         in: body
         name: request
         required: true
@@ -299,11 +491,11 @@ paths:
             type: string
       security:
       - ApiKeyAuth: []
-      summary: Add promos to an existing event
+      summary: Add promo to an existing event
       tags:
       - promos
-  /promos/search:
-    get:
+  /promos/promo/search:
+    post:
       consumes:
       - application/json
       description: Get list of promos filtered by event_id with pagination.
@@ -313,14 +505,14 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/internal_transport_http_handler.MyPromosReq'
+          $ref: '#/definitions/internal_transport_http_handler.GetPromoReq'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_transport_http_handler.MyPromosRes'
+            $ref: '#/definitions/internal_transport_http_handler.GetPromoRes'
         "400":
           description: Bad Request
           schema:

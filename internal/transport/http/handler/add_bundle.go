@@ -18,8 +18,8 @@ import (
 // @Tags         promos
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.AddBundleOnlyReq true "Bundle promo data"
-// @Success      201 {object} handler.AddBundleOnlyResp
+// @Param        request body handler.AddBundleReq true "Bundle promo data"
+// @Success      201 {object} handler.AddBundleResp
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
 // @Failure      500 {string} string "Internal Server Error"
