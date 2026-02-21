@@ -17,9 +17,6 @@ func Recover(cfg transport.Config, zapLog *zap.Logger) func(http.Handler) http.H
 	if !cfg.RecoverEnabled {
 		return func(next http.Handler) http.Handler { return next }
 	}
-	if zapLog == nil {
-		zapLog = zap.NewNop()
-	}
 
 	errorMessage := cfg.RecoverMessage
 	includeStack := cfg.RecoverStack

@@ -31,3 +31,40 @@ type Tickets struct {
 type row struct {
 	PerformerID int64 `gorm:"column:performer_id"`
 }
+
+type TicketTransfer struct {
+	TicketID   int64
+	FromUserID int64
+	ToUserID   int64
+}
+
+type Promo struct {
+	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
+	EventID    int64     `gorm:"column:event_id;not null"`
+	Code       string    `gorm:"column:code;not null"`
+	Type       string    `gorm:"column:type;not null"`
+	Value      float64   `gorm:"column:value;not null"`
+	SectorName string    `gorm:"column:sector_name"`
+	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
+}
+
+type Early struct {
+	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
+	EventID    int64     `gorm:"column:event_id;not null"`
+	Code       string    `gorm:"column:code;not null"`
+	Type       string    `gorm:"column:type;not null"`
+	Value      float64   `gorm:"column:value;not null"`
+	SectorName string    `gorm:"column:sector_name"`
+	ValidUntil time.Time `gorm:"column:valid_until;not null"`
+	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
+}
+
+type Bundle struct {
+	ID         int64     `gorm:"primaryKey;column:id;autoIncrement"`
+	EventID    int64     `gorm:"column:event_id;not null"`
+	Code       string    `gorm:"column:code;not null"`
+	SectorName string    `gorm:"column:sector_name"`
+	BuyCount   int64     `gorm:"column:bundle_buy_count;not null"`
+	GetCount   int64     `gorm:"column:bundle_get_count;not null"`
+	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
+}

@@ -53,7 +53,8 @@ func (s *EventService) TransferTicket(ctx context.Context, transfer domain.Ticke
 		return nil
 	}
 
-	if err := s.repo.TransferTicket(ctx, transfer); err != nil {
+	rows, err := s.repo.UpdateTicketOwner(ctx, transfer.TicketID, transfer.FromUserID, transfer.ToUserID)
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "repo transfer failed")
 		log.Error("ticket transfer failed",
@@ -63,6 +64,19 @@ func (s *EventService) TransferTicket(ctx context.Context, transfer domain.Ticke
 			zap.Int64("to_user_id", transfer.ToUserID),
 		)
 		return err
+	}
+	if rows == 0 {
+		span.SetAttributes(
+			attribute.Bool("skipped", true),
+			attribute.String("skip_reason", "no_rows_affected"),
+		)
+		span.SetStatus(codes.Ok, "skipped: no rows affected")
+		log.Warn("ticket transfer skipped: no rows affected",
+			zap.Int64("ticket_id", transfer.TicketID),
+			zap.Int64("from_user_id", transfer.FromUserID),
+			zap.Int64("to_user_id", transfer.ToUserID),
+		)
+		return nil
 	}
 
 	log.Info("ticket transfer processed",

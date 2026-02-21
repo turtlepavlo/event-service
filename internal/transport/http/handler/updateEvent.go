@@ -19,7 +19,7 @@ import (
 // @Tags         events
 // @Accept       json
 // @Produce      json
-// @Param        request body handler.UpdateEventRequest true "Event update data"
+// @Param        request body handler.UpdateEventReq true "Event update data"
 // @Success      204 "No Content"
 // @Failure      400 {string} string "Bad Request"
 // @Failure      401 {string} string "Unauthorized"
@@ -37,7 +37,7 @@ func (h *Handler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request UpdateEventRequest
+	var request UpdateEventReq
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		span.RecordError(err)
 		telemetry.WithTrace(ctx, h.log).Warn("invalid update request body", zap.Error(err))
@@ -47,7 +47,7 @@ func (h *Handler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 
 	span.SetAttributes(attribute.Int64("event.id", request.EventID))
 
-	event := h.conv.ToDomainUpdateEvent(request)
+	event := h.reqConv.ToDomainUpdateEvent(request)
 
 	if err := h.srv.UpdateEvent(ctx, actor, event); err != nil {
 		span.SetStatus(codes.Error, "service update failed")
