@@ -21,6 +21,7 @@ type EventStore interface {
 	UpdateTicketStatus(ctx context.Context, ticketID int64, fromStatus, toStatus string) (int64, error)
 	UpdateTicketOwner(ctx context.Context, ticketID, fromUserID, toUserID int64) (int64, error)
 	UpdateTicketStatusAndOwner(ctx context.Context, ticketID int64, status string, userID int64) (int64, error)
+	GetTicketMeta(ctx context.Context, ticketID int64) (storage.TicketMeta, bool, error)
 
 	AddPromo(ctx context.Context, promos []storage.Promo) ([]int64, error)
 	AddEarly(ctx context.Context, early []storage.Early) ([]int64, error)

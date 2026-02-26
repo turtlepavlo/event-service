@@ -161,6 +161,56 @@ func (repo *Repository) UpdateTicketStatus(ctx context.Context, ticketID int64, 
 	return result.RowsAffected, nil
 }
 
+func (repo *Repository) GetTicketMeta(ctx context.Context, ticketID int64) (TicketMeta, bool, error) {
+	const op = "Repository.GetTicketMeta"
+	tracer := otel.Tracer("internal/repository")
+
+	ctx, span := tracer.Start(ctx, op,
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "SELECT"),
+			attribute.Int64("ticket_id", ticketID),
+		),
+	)
+	defer span.End()
+
+	log := telemetry.WithTrace(ctx, repo.log).With(
+		zap.String("op", op),
+		zap.Int64("ticket_id", ticketID),
+	)
+
+	var meta TicketMeta
+	tx := repo.db.WithContext(ctx).
+		Model(&Tickets{}).
+		Select(`"id", "event_id", "status", "user_id"`).
+		Where("id = ?", ticketID).
+		Scan(&meta)
+
+	if tx.Error != nil {
+		span.RecordError(tx.Error)
+		span.SetStatus(codes.Error, "select failed")
+		log.Error("failed to get ticket meta", zap.Error(tx.Error))
+		return TicketMeta{}, false, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		log.Debug("ticket meta not found (empty result)")
+		return TicketMeta{}, false, nil
+	}
+
+	span.SetAttributes(
+		attribute.Int64("event_id", meta.EventID),
+		attribute.String("status", meta.Status),
+		attribute.Int64("user_id", meta.UserID),
+	)
+	log.Debug("ticket meta fetched",
+		zap.Int64("event_id", meta.EventID),
+		zap.String("status", meta.Status),
+		zap.Int64("user_id", meta.UserID),
+	)
+
+	return meta, true, nil
+}
+
 func (repo *Repository) UpdateTicketOwner(ctx context.Context, ticketID, fromUserID, toUserID int64) (int64, error) {
 	const op = "Repository.UpdateTicketOwner"
 	tracer := otel.Tracer("internal/repository")

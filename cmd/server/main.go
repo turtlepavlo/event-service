@@ -19,6 +19,7 @@ import (
 	"github.com/turtlepavlo/event-service/internal/storage/database"
 	payment "github.com/turtlepavlo/event-service/internal/transport/consumer/payment"
 	"github.com/turtlepavlo/event-service/internal/transport/consumer/transfer"
+	"github.com/turtlepavlo/event-service/internal/transport/consumer/wallet"
 	"github.com/turtlepavlo/event-service/internal/transport/http/handler"
 	"github.com/turtlepavlo/sso/pkg/logger"
 	"github.com/turtlepavlo/sso/pkg/telemetry"
@@ -101,6 +102,15 @@ func main() {
 		eventService,
 	)
 
+	walletKafkaBrokerAddr := fmt.Sprintf("%s:%d", cfg.WalletConsumer.Host, cfg.WalletConsumer.Port)
+
+	walletConsumer := wallet.NewConsumer(
+		[]string{walletKafkaBrokerAddr},
+		cfg.WalletConsumer,
+		zapLogger,
+		eventService,
+	)
+
 	transferKafkaBrokerAddr := fmt.Sprintf("%s:%d", cfg.TransferConsumer.Host, cfg.TransferConsumer.Port)
 
 	transferConsumer := transfer.NewConsumer(
@@ -119,6 +129,13 @@ func main() {
 
 	defer func() {
 		if err := paymentConsumer.Close(); err != nil {
+			zapLogger.Error("kafka consumer close failed", zap.Error(err))
+		}
+	}()
+
+	go walletConsumer.Start(ctx)
+	defer func() {
+		if err := walletConsumer.Close(); err != nil {
 			zapLogger.Error("kafka consumer close failed", zap.Error(err))
 		}
 	}()

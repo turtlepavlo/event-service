@@ -28,6 +28,13 @@ type Tickets struct {
 	CreatedAt  time.Time `gorm:"column:created_at;autoCreateTime"`
 }
 
+type TicketMeta struct {
+	ID      int64  `gorm:"column:id"`
+	EventID int64  `gorm:"column:event_id"`
+	Status  string `gorm:"column:status"`
+	UserID  int64  `gorm:"column:user_id"`
+}
+
 type row struct {
 	PerformerID int64 `gorm:"column:performer_id"`
 }

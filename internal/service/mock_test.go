@@ -78,6 +78,22 @@ func (m *MockEventRepo) UpdateTicketStatusAndOwner(ctx context.Context, ticketID
 	return args.Get(0).(int64), args.Error(1)
 }
 
+func (m *MockEventRepo) GetTicketMeta(ctx context.Context, ticketID int64) (storage.TicketMeta, bool, error) {
+	args := m.Called(ctx, ticketID)
+
+	var meta storage.TicketMeta
+	if args.Get(0) != nil {
+		meta = args.Get(0).(storage.TicketMeta)
+	}
+
+	found := false
+	if args.Get(1) != nil {
+		found = args.Get(1).(bool)
+	}
+
+	return meta, found, args.Error(2)
+}
+
 func (m *MockEventRepo) AddPromo(ctx context.Context, promos []storage.Promo) ([]int64, error) {
 	args := m.Called(ctx, promos)
 	if args.Get(0) == nil {
